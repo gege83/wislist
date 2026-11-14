@@ -6,6 +6,7 @@ export interface UserProfile {
   normalizedEmail: string;
   createdAt: string;
   lastSelectedFamilyId: string | null;
+  language?: "en" | "hu";
 }
 
 export type MemberKind = "adult" | "managedChild";

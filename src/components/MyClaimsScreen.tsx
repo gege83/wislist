@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { doc, getDoc } from "firebase/firestore";
 import { CheckCircle2, AlertCircle, Gift, ArrowLeft } from "lucide-react";
 import { db } from "../lib/firebase";
 import { useAuth } from "../context/authContext";
 import { unclaimItem, subscribeMyClaims } from "../lib/claims";
 import { Claim, Wish, GiftIdea } from "../types";
+import { formatDate } from "../lib/locale";
+import { localizeError } from "../lib/localizeError";
 
 export interface ClaimWithTarget {
   claim: Claim;
@@ -18,6 +21,7 @@ interface MyClaimsScreenProps {
 }
 
 export function MyClaimsScreen({ onBack }: MyClaimsScreenProps) {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [claimedItems, setClaimedItems] = useState<ClaimWithTarget[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,37 +84,35 @@ export function MyClaimsScreen({ onBack }: MyClaimsScreenProps) {
           }
         } catch (err: unknown) {
           if (active) {
-            setError(err instanceof Error ? err.message : "Failed to load claims.");
+            setError(localizeError(err, t));
             setLoading(false);
           }
         }
       },
       (err) => {
         if (active) {
-          setError(err.message);
+          setError(localizeError(err, t));
           setLoading(false);
         }
-      }
+      },
     );
 
     return () => {
       active = false;
       unsub();
     };
-  }, [user]);
+  }, [t, user]);
 
   const handleUnclaim = async (claimId: string) => {
     if (!user) return;
     setUnclaimingId(claimId);
     try {
       await unclaimItem(claimId, user);
-      setClaimedItems((prev) => prev.filter((item) => item.claim.id !== claimId));
+      setClaimedItems((prev) =>
+        prev.filter((item) => item.claim.id !== claimId),
+      );
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to unclaim item.");
-      }
+      setError(localizeError(err, t));
     } finally {
       setUnclaimingId(null);
     }
@@ -126,13 +128,13 @@ export function MyClaimsScreen({ onBack }: MyClaimsScreenProps) {
             onClick={onBack}
           >
             <ArrowLeft aria-hidden="true" style={{ width: 16, height: 16 }} />
-            Back to Family
+            {t("app.backToFamily")}
           </button>
         )}
         <div>
-          <h2>My Claims</h2>
+          <h2>{t("claims.title")}</h2>
           <p className="eyebrow" style={{ marginTop: 4 }}>
-            Wishes and hidden gift ideas you committed to get
+            {t("invitations.myClaimsSubtitle")}
           </p>
         </div>
       </div>
@@ -145,60 +147,77 @@ export function MyClaimsScreen({ onBack }: MyClaimsScreenProps) {
 
       {loading ? (
         <div className="loading-container" style={{ minHeight: 200 }}>
-          <p>Loading your claimed items...</p>
+          <p>{t("claims.loading")}</p>
         </div>
       ) : claimedItems.length === 0 ? (
         <div className="empty-claims-state">
           <Gift aria-hidden="true" className="empty-gift-icon" />
-          <h3>No gifts claimed yet</h3>
-          <p>
-            When you claim a wish or a hidden gift idea from a family member's
-            list, it will show up here.
-          </p>
+          <h3>{t("claims.emptyTitle")}</h3>
+          <p>{t("invitations.emptyDescription")}</p>
         </div>
       ) : (
         <div className="claims-list">
-          {claimedItems.map(({ claim, target, isDeletedWish, targetExists }) => (
-            <article key={claim.id} className="claim-card">
-              <div className="claim-card-body">
-                <div className="claim-card-header">
-                  <span className="claim-type-badge">
-                    {claim.targetType === "wish" ? "Wish" : "Gift Idea"}
-                  </span>
-                  {isDeletedWish && (
-                    <span className="deleted-warning-pill">
-                      <AlertCircle aria-hidden="true" style={{ width: 14, height: 14 }} />
-                      Removed from recipient's list
+          {claimedItems.map(
+            ({ claim, target, isDeletedWish, targetExists }) => (
+              <article key={claim.id} className="claim-card">
+                <div className="claim-card-body">
+                  <div className="claim-card-header">
+                    <span className="claim-type-badge">
+                      {claim.targetType === "wish"
+                        ? t("common.wish")
+                        : t("common.giftIdea")}
                     </span>
+                    {isDeletedWish && (
+                      <span className="deleted-warning-pill">
+                        <AlertCircle
+                          aria-hidden="true"
+                          style={{ width: 14, height: 14 }}
+                        />
+                        {t("invitations.removedFromList")}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="claim-title">
+                    {target?.title ??
+                      (targetExists
+                        ? t("claims.untitled")
+                        : t("claims.missing"))}
+                  </h3>
+
+                  {target?.description && (
+                    <p className="claim-description">{target.description}</p>
                   )}
+
+                  <p className="claim-date">
+                    {t("claims.claimedOn", {
+                      date: formatDate(
+                        claim.createdAt,
+                        i18n.language.startsWith("hu") ? "hu" : "en",
+                      ),
+                    })}
+                  </p>
                 </div>
 
-                <h3 className="claim-title">
-                  {target?.title ?? (targetExists ? "Untitled Item" : "Item no longer exists")}
-                </h3>
-
-                {target?.description && (
-                  <p className="claim-description">{target.description}</p>
-                )}
-
-                <p className="claim-date">
-                  Claimed on {new Date(claim.createdAt).toLocaleDateString()}
-                </p>
-              </div>
-
-              <div className="claim-card-actions">
-                <button
-                  type="button"
-                  className="unclaim-btn"
-                  onClick={() => handleUnclaim(claim.id)}
-                  disabled={unclaimingId === claim.id}
-                >
-                  <CheckCircle2 aria-hidden="true" style={{ width: 16, height: 16 }} />
-                  {unclaimingId === claim.id ? "Unclaiming..." : "Unclaim"}
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="claim-card-actions">
+                  <button
+                    type="button"
+                    className="unclaim-btn"
+                    onClick={() => handleUnclaim(claim.id)}
+                    disabled={unclaimingId === claim.id}
+                  >
+                    <CheckCircle2
+                      aria-hidden="true"
+                      style={{ width: 16, height: 16 }}
+                    />
+                    {unclaimingId === claim.id
+                      ? t("claims.unclaiming")
+                      : t("common.unclaim")}
+                  </button>
+                </div>
+              </article>
+            ),
+          )}
         </div>
       )}
     </section>

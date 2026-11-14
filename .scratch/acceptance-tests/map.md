@@ -2,7 +2,7 @@
 
 ## Destination
 
-An operational Dave Farley 4-layer acceptance testing framework located in `tests/acceptance/` with a decoupled driver interface (`WishlistDriver`), a subcutaneous multi-context adapter, and an initial executable specification suite covering Surprise Privacy and Gift Coordination running via `npm run test:acceptance`.
+An operational Dave Farley 4-layer acceptance testing framework located in `tests/acceptance/` with a decoupled driver interface (`WishlistDriver`), a subcutaneous multi-context adapter, and executable specification suites covering Family Registration, Surprise Privacy, and Gift Coordination running via `npm run test:acceptance`.
 
 ## Notes
 
@@ -20,6 +20,7 @@ An operational Dave Farley 4-layer acceptance testing framework located in `test
 - [Executable Specification Matrix for Surprise Privacy](issues/03-surprise-privacy-specification-matrix.md): Established the 6-scenario canonical matrix covering wish/idea claiming, unclaiming, secrecy, self-claim prohibition, and concurrent claim race resolution.
 - [Configure Acceptance Test Harness and Runner](issues/04-acceptance-test-harness-and-scripts.md): Configured `vitest.acceptance.config.ts`, `tests/acceptance/harness/`, and `npm run test:acceptance` / `test:acceptance:local`.
 - [Implement Subcutaneous Driver and Executable Specifications](issues/05-implement-subcutaneous-driver-and-specs.md): Completed `FirebaseContext` DI seam, built `SubcutaneousDriver`, and authored the 6-scenario suite in `tests/acceptance/surprise-privacy.acceptance.test.ts` passing in ~1.3s against the live Firestore emulator.
+- [Implement Family Registration Acceptance Test](issues/06-family-registration-acceptance-test.md): Added an emulator-backed acceptance scenario verifying Family creation, initial Admin membership, and selected Family persistence through the production operation.
 
 ## Not yet specified
 

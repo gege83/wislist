@@ -1,7 +1,18 @@
 import { useState } from "react";
-import { Mail, RefreshCw, Check, X, Clock, ArrowLeft, Users } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import {
+  Mail,
+  RefreshCw,
+  Check,
+  X,
+  Clock,
+  ArrowLeft,
+  Users,
+} from "lucide-react";
 import { useAuth } from "../context/authContext";
 import { Invite } from "../types";
+import { formatDate } from "../lib/locale";
+import { localizeError } from "../lib/localizeError";
 
 interface InvitationsScreenProps {
   invites: Invite[];
@@ -20,6 +31,7 @@ export function InvitationsScreen({
   onReject,
   onBack,
 }: InvitationsScreenProps) {
+  const { t, i18n } = useTranslation();
   const { user, profile } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
@@ -36,7 +48,7 @@ export function InvitationsScreen({
     try {
       await onRefresh();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to refresh invitations.");
+      setActionError(localizeError(err, t));
     } finally {
       setRefreshing(false);
     }
@@ -48,9 +60,13 @@ export function InvitationsScreen({
     setAcceptingId(invite.id);
     try {
       await onAccept(invite);
-      setActionSuccess(`Successfully joined ${invite.familyName || "the family"}!`);
+      setActionSuccess(
+        t("invitations.joined", {
+          family: invite.familyName || t("common.family"),
+        }),
+      );
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to accept invite.");
+      setActionError(localizeError(err, t));
     } finally {
       setAcceptingId(null);
     }
@@ -63,9 +79,9 @@ export function InvitationsScreen({
     try {
       await onReject(invite);
       setConfirmRejectId(null);
-      setActionSuccess("Invitation declined.");
+      setActionSuccess(t("invitations.declined"));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to decline invite.");
+      setActionError(localizeError(err, t));
     } finally {
       setRejectingId(null);
     }
@@ -80,18 +96,21 @@ export function InvitationsScreen({
               type="button"
               className="back-btn"
               onClick={onBack}
-              aria-label="Back to Family"
+              aria-label={t("app.backToFamily")}
             >
               <ArrowLeft aria-hidden="true" style={{ width: 18, height: 18 }} />
             </button>
           )}
           <div>
             <h1 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Mail aria-hidden="true" style={{ width: 24, height: 24, color: "#e88080" }} />
-              Invitations
+              <Mail
+                aria-hidden="true"
+                style={{ width: 24, height: 24, color: "#e88080" }}
+              />
+              {t("app.invitations")}
             </h1>
             <p className="claims-subtitle">
-              Family invitations sent to <strong>{userEmail}</strong>
+              {t("invitations.headerSubtitle", { email: userEmail })}
             </p>
           </div>
         </div>
@@ -99,7 +118,12 @@ export function InvitationsScreen({
         <button
           type="button"
           className="claims-back-link"
-          style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+          style={{
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+          }}
           onClick={handleRefresh}
           disabled={loading || refreshing}
         >
@@ -111,31 +135,46 @@ export function InvitationsScreen({
               animation: refreshing ? "spin 1s linear infinite" : undefined,
             }}
           />
-          {refreshing ? "Checking…" : "Refresh"}
+          {refreshing ? t("common.checking") : t("common.refresh")}
         </button>
       </header>
 
       {actionError && (
-        <div className="auth-alert error" role="alert" style={{ marginBottom: "16px" }}>
+        <div
+          className="auth-alert error"
+          role="alert"
+          style={{ marginBottom: "16px" }}
+        >
           {actionError}
         </div>
       )}
 
       {actionSuccess && (
-        <div className="auth-alert success" role="status" style={{ marginBottom: "16px" }}>
+        <div
+          className="auth-alert success"
+          role="status"
+          style={{ marginBottom: "16px" }}
+        >
           {actionSuccess}
         </div>
       )}
 
       {loading ? (
         <div className="claims-empty-state">
-          <p>Looking for invitations…</p>
+          <p>{t("invitations.looking")}</p>
         </div>
       ) : invites.length === 0 ? (
         <div className="claims-empty-state">
-          <Mail style={{ width: 44, height: 44, margin: "0 auto 12px", opacity: 0.5 }} />
-          <h3>No pending invitations</h3>
-          <p>You have no active family invitations for <strong>{userEmail}</strong>.</p>
+          <Mail
+            style={{
+              width: 44,
+              height: 44,
+              margin: "0 auto 12px",
+              opacity: 0.5,
+            }}
+          />
+          <h3>{t("invitations.none")}</h3>
+          <p>{t("invitations.noneForUser", { email: userEmail })}</p>
           <button
             type="button"
             className="btn-primary"
@@ -143,20 +182,22 @@ export function InvitationsScreen({
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            {refreshing ? "Checking…" : "Check again"}
+            {refreshing ? t("common.checking") : t("invitations.checkAgain")}
           </button>
         </div>
       ) : (
-        <ul className="invite-list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul
+          className="invite-list"
+          style={{ listStyle: "none", padding: 0, margin: 0 }}
+        >
           {invites.map((inv) => {
             const isAccepting = acceptingId === inv.id;
             const isRejecting = rejectingId === inv.id;
             const isConfirmingReject = confirmRejectId === inv.id;
-            const expiryDate = new Date(inv.expiresAt).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            });
+            const expiryDate = formatDate(
+              inv.expiresAt,
+              i18n.language.startsWith("hu") ? "hu" : "en",
+            );
 
             return (
               <li
@@ -173,22 +214,64 @@ export function InvitationsScreen({
                   gap: "12px",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    flexWrap: "wrap",
+                    gap: "8px",
+                  }}
+                >
                   <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <Users aria-hidden="true" style={{ width: 18, height: 18, color: "#74d49a" }} />
-                      <span style={{ fontSize: "1.1rem", fontWeight: 600, color: "#fff" }}>
-                        {inv.familyName ? `${inv.familyName} Family` : "Family Invitation"}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                      }}
+                    >
+                      <Users
+                        aria-hidden="true"
+                        style={{ width: 18, height: 18, color: "#74d49a" }}
+                      />
+                      <span
+                        style={{
+                          fontSize: "1.1rem",
+                          fontWeight: 600,
+                          color: "#fff",
+                        }}
+                      >
+                        {inv.familyName
+                          ? t("common.familyName", { name: inv.familyName })
+                          : t("invitations.familyInvitation")}
                       </span>
                     </div>
-                    <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "#8fa397" }}>
-                      Sent to: {inv.email}
+                    <p
+                      style={{
+                        margin: "4px 0 0",
+                        fontSize: "0.85rem",
+                        color: "#8fa397",
+                      }}
+                    >
+                      {t("invitations.sentTo", { email: inv.email })}
                     </p>
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.8rem", color: "#e8b87d" }}>
-                    <Clock aria-hidden="true" style={{ width: 14, height: 14 }} />
-                    <span>Expires {expiryDate}</span>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      fontSize: "0.8rem",
+                      color: "#e8b87d",
+                    }}
+                  >
+                    <Clock
+                      aria-hidden="true"
+                      style={{ width: 14, height: 14 }}
+                    />
+                    <span>{t("common.expires", { date: expiryDate })}</span>
                   </div>
                 </div>
 
@@ -207,7 +290,7 @@ export function InvitationsScreen({
                     }}
                   >
                     <span style={{ fontSize: "0.9rem", color: "#fca5a5" }}>
-                      Are you sure you want to decline this invitation?
+                      {t("invitations.declineConfirm")}
                     </span>
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button
@@ -225,7 +308,9 @@ export function InvitationsScreen({
                         disabled={isRejecting}
                         onClick={() => handleConfirmReject(inv)}
                       >
-                        {isRejecting ? "Declining…" : "Yes, decline"}
+                        {isRejecting
+                          ? t("setup.declining")
+                          : t("setup.yesDecline")}
                       </button>
                       <button
                         type="button"
@@ -241,12 +326,19 @@ export function InvitationsScreen({
                         disabled={isRejecting}
                         onClick={() => setConfirmRejectId(null)}
                       >
-                        Cancel
+                        {t("common.cancel")}
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "flex-end",
+                      gap: "10px",
+                      marginTop: "4px",
+                    }}
+                  >
                     <button
                       type="button"
                       style={{
@@ -266,7 +358,7 @@ export function InvitationsScreen({
                       onClick={() => setConfirmRejectId(inv.id)}
                     >
                       <X aria-hidden="true" style={{ width: 14, height: 14 }} />
-                      Decline
+                      {t("common.decline")}
                     </button>
 
                     <button
@@ -282,8 +374,13 @@ export function InvitationsScreen({
                       disabled={isAccepting || isRejecting}
                       onClick={() => handleAccept(inv)}
                     >
-                      <Check aria-hidden="true" style={{ width: 16, height: 16 }} />
-                      {isAccepting ? "Joining…" : "Accept & join"}
+                      <Check
+                        aria-hidden="true"
+                        style={{ width: 16, height: 16 }}
+                      />
+                      {isAccepting
+                        ? t("invitations.joining")
+                        : t("invitations.acceptJoin")}
                     </button>
                   </div>
                 )}

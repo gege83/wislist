@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Gift,
   ListChecks,
@@ -43,6 +44,9 @@ import {
 } from "./lib/inviteRefresh";
 import { useFamilyWorkspace } from "./lib/familyWorkspace";
 import { useFirestore } from "./context/firebaseContext";
+import { LanguageSwitcher } from "./components/LanguageSwitcher";
+import { formatDate, formatNumber } from "./lib/locale";
+import { localizeError } from "./lib/localizeError";
 
 // ─── Modal helper ────────────────────────────────────────────────────────────
 
@@ -55,6 +59,7 @@ function Modal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
@@ -70,7 +75,7 @@ function Modal({
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
           >
             <X aria-hidden="true" style={{ width: 18, height: 18 }} />
           </button>
@@ -84,6 +89,8 @@ function Modal({
 // ─── App ─────────────────────────────────────────────────────────────────────
 
 export function App() {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language.startsWith("hu") ? "hu" : "en";
   const { user, profile, loading, signOut, refreshProfile } = useAuth();
   const [currentView, setCurrentView] = useState<
     "family" | "wishes" | "claims" | "invites"
@@ -260,9 +267,7 @@ export function App() {
       setInviteSuccess(true);
       setInviteEmail("");
     } catch (err) {
-      setInviteError(
-        err instanceof Error ? err.message : "Failed to send invite.",
-      );
+      setInviteError(err instanceof Error ? err.message : "unknown");
     } finally {
       setInviting(false);
     }
@@ -272,7 +277,9 @@ export function App() {
     if (!user) return;
     const resolvedProfile = profile || {
       displayName:
-        user.displayName || user.email?.split("@")[0] || "Family Member",
+        user.displayName ||
+        user.email?.split("@")[0] ||
+        t("common.familyMember"),
       email: user.email ?? "",
       normalizedEmail: normalizeEmail(user.email ?? ""),
       createdAt: new Date().toISOString(),
@@ -313,9 +320,7 @@ export function App() {
       setShowChildModal(false);
       selectMember(child);
     } catch (err) {
-      setChildError(
-        err instanceof Error ? err.message : "Failed to add child profile.",
-      );
+      setChildError(err instanceof Error ? err.message : "unknown");
     } finally {
       setAddingChild(false);
     }
@@ -358,8 +363,8 @@ export function App() {
       setClaimConflict({
         targetId,
         message: isAlreadyClaimed
-          ? "Someone else just claimed this item!"
-          : "Could not update claim. Please try again.",
+          ? t("app.claimConflict")
+          : t("app.claimUpdateFailed"),
       });
       setTimeout(() => {
         setClaimConflict((prev) => (prev?.targetId === targetId ? null : prev));
@@ -370,7 +375,7 @@ export function App() {
   };
 
   const handleDeleteWish = async (wishId: string) => {
-    if (!window.confirm("Are you sure you want to delete this wish?")) return;
+    if (!window.confirm(t("app.deleteWishConfirm"))) return;
     try {
       await deleteWish(wishId, db);
     } catch (err) {
@@ -380,10 +385,7 @@ export function App() {
 
   const handleDeleteGiftIdea = async (ideaId: string) => {
     if (!user) return;
-    if (
-      !window.confirm("Are you sure you want to delete this secret gift idea?")
-    )
-      return;
+    if (!window.confirm(t("app.deleteIdeaConfirm"))) return;
     try {
       await deleteGiftIdea(ideaId, user, db);
     } catch (err) {
@@ -396,7 +398,7 @@ export function App() {
   if (loading) {
     return (
       <div className="loading-container">
-        <p>Loading your wishlist…</p>
+        <p>{t("app.loadingWishlist")}</p>
       </div>
     );
   }
@@ -422,7 +424,7 @@ export function App() {
       {/* ── Invite modal ── */}
       {showInviteModal && (
         <Modal
-          title="Invite a family member"
+          title={t("app.inviteFamilyMember")}
           onClose={() => {
             setShowInviteModal(false);
             setInviteEmail("");
@@ -433,7 +435,7 @@ export function App() {
           {inviteSuccess ? (
             <div className="modal-body">
               <div className="auth-alert success" role="status">
-                Invite sent! The link expires in 2 days.
+                {t("app.inviteSent")}
               </div>
               <button
                 type="button"
@@ -443,18 +445,20 @@ export function App() {
                   setInviteEmail("");
                 }}
               >
-                Send another invite
+                {t("app.sendAnotherInvite")}
               </button>
             </div>
           ) : (
             <form className="modal-body auth-form" onSubmit={handleInvite}>
               {inviteError && (
                 <div className="auth-alert error" role="alert">
-                  {inviteError}
+                  {localizeError(new Error(inviteError), t)}
                 </div>
               )}
               <div className="form-group">
-                <label htmlFor="invite-email-input">Email address</label>
+                <label htmlFor="invite-email-input">
+                  {t("auth.emailAddress")}
+                </label>
                 <input
                   id="invite-email-input"
                   type="email"
@@ -470,7 +474,7 @@ export function App() {
                 className="auth-submit-btn"
                 disabled={inviting || !inviteEmail.trim()}
               >
-                {inviting ? "Sending…" : "Send invite"}
+                {inviting ? t("app.sending") : t("app.sendInvite")}
               </button>
             </form>
           )}
@@ -480,7 +484,7 @@ export function App() {
       {/* ── Add child modal ── */}
       {showChildModal && (
         <Modal
-          title="Add a child profile"
+          title={t("app.addChildProfile")}
           onClose={() => {
             setShowChildModal(false);
             setChildName("");
@@ -490,17 +494,17 @@ export function App() {
           <form className="modal-body auth-form" onSubmit={handleAddChild}>
             {childError && (
               <div className="auth-alert error" role="alert">
-                {childError}
+                {localizeError(new Error(childError), t)}
               </div>
             )}
             <div className="form-group">
-              <label htmlFor="child-name-input">Child's name</label>
+              <label htmlFor="child-name-input">{t("app.childName")}</label>
               <input
                 id="child-name-input"
                 type="text"
                 value={childName}
                 onChange={(e) => setChildName(e.target.value)}
-                placeholder="e.g. Sophie"
+                placeholder={t("app.childNamePlaceholder")}
                 required
                 autoFocus
               />
@@ -510,7 +514,7 @@ export function App() {
               className="auth-submit-btn"
               disabled={addingChild || !childName.trim()}
             >
-              {addingChild ? "Adding…" : "Add child"}
+              {addingChild ? t("app.adding") : t("app.addChild")}
             </button>
           </form>
         </Modal>
@@ -569,10 +573,10 @@ export function App() {
       )}
 
       {/* ── Sidebar ── */}
-      <aside className="sidebar" aria-label="Family navigation">
+      <aside className="sidebar" aria-label={t("common.familyNavigation")}>
         <div className="brand">
           <Gift aria-hidden="true" />
-          <span>Wishlist</span>
+          <span>{t("app.brand")}</span>
         </div>
 
         {/* Multi-family switcher */}
@@ -586,7 +590,7 @@ export function App() {
                 letterSpacing: "0.05em",
               }}
             >
-              Switch Family
+              {t("app.switchFamily")}
             </label>
             <select
               value={family?.id ?? ""}
@@ -616,18 +620,18 @@ export function App() {
             onClick={() => setShowInviteModal(true)}
           >
             <MailPlus aria-hidden="true" />
-            Invite
+            {t("app.inviteShort")}
           </button>
         )}
 
-        <nav className="nav-list" aria-label="Main">
+        <nav className="nav-list" aria-label={t("common.mainNavigation")}>
           <button
             type="button"
             className={`nav-item ${currentView === "family" ? "active" : ""}`}
             onClick={() => setCurrentView("family")}
           >
             <Users aria-hidden="true" />
-            Family
+            {t("common.family")}
           </button>
           <button
             type="button"
@@ -635,7 +639,7 @@ export function App() {
             onClick={() => setCurrentView("wishes")}
           >
             <ListChecks aria-hidden="true" />
-            My wishes
+            {t("app.myWishes")}
           </button>
           <button
             type="button"
@@ -643,7 +647,7 @@ export function App() {
             onClick={() => setCurrentView("claims")}
           >
             <ShieldCheck aria-hidden="true" />
-            My claims
+            {t("app.myClaims")}
           </button>
           <button
             type="button"
@@ -651,9 +655,11 @@ export function App() {
             onClick={() => setCurrentView("invites")}
           >
             <Mail aria-hidden="true" />
-            Invitations
+            {t("app.invitations")}
             {pendingInvites.length > 0 && (
-              <span className="nav-badge">{pendingInvites.length}</span>
+              <span className="nav-badge">
+                {formatNumber(pendingInvites.length, language)}
+              </span>
             )}
           </button>
         </nav>
@@ -661,7 +667,9 @@ export function App() {
         <div className="user-profile-bar">
           <div className="user-profile-info">
             <span className="user-profile-name">
-              {profile?.displayName || user.displayName || "Family Member"}
+              {profile?.displayName ||
+                user.displayName ||
+                t("common.familyMember")}
             </span>
             <span className="user-profile-email">
               {profile?.email || user.email}
@@ -671,11 +679,12 @@ export function App() {
             type="button"
             className="sign-out-btn"
             onClick={signOut}
-            title="Sign out"
+            title={t("app.signOut")}
           >
             <LogOut aria-hidden="true" style={{ width: 14, height: 14 }} />
           </button>
         </div>
+        <LanguageSwitcher />
       </aside>
 
       {/* ── Workspace ── */}
@@ -683,10 +692,7 @@ export function App() {
         {!isOnline && (
           <div className="offline-banner" role="status">
             <WifiOff aria-hidden="true" style={{ width: 16, height: 16 }} />
-            <span>
-              Offline - real-time updates are paused and changes will sync when
-              reconnected.
-            </span>
+            <span>{t("app.offline")}</span>
           </div>
         )}
         {pendingInvites.length > 0 &&
@@ -699,8 +705,13 @@ export function App() {
                   style={{ width: 18, height: 18, color: "#e88080" }}
                 />
                 <span>
-                  You have {pendingInvites.length} pending family invitation
-                  {pendingInvites.length > 1 ? "s" : ""}!
+                  {t("app.pendingInvites", {
+                    count: pendingInvites.length,
+                    formattedCount: formatNumber(
+                      pendingInvites.length,
+                      language,
+                    ),
+                  })}
                 </span>
               </div>
               <div className="invite-alert-actions">
@@ -709,13 +720,13 @@ export function App() {
                   className="invite-alert-view-btn"
                   onClick={() => setCurrentView("invites")}
                 >
-                  View & respond
+                  {t("app.viewRespond")}
                 </button>
                 <button
                   type="button"
                   className="invite-alert-dismiss-btn"
                   onClick={() => setDismissedBanner(true)}
-                  aria-label="Dismiss banner"
+                  aria-label={t("common.dismissBanner")}
                 >
                   <X aria-hidden="true" style={{ width: 14, height: 14 }} />
                 </button>
@@ -752,7 +763,7 @@ export function App() {
                   marginBottom: "12px",
                 }}
               >
-                <h2 style={{ margin: 0 }}>Invites You Sent</h2>
+                <h2 style={{ margin: 0 }}>{t("common.sentInvitesTitle")}</h2>
                 <button
                   type="button"
                   className="btn-primary"
@@ -762,12 +773,12 @@ export function App() {
                   }
                   disabled={loadingInvites}
                 >
-                  {loadingInvites ? "Refreshing…" : "Refresh"}
+                  {loadingInvites ? t("common.checking") : t("common.refresh")}
                 </button>
               </div>
               {sentInvites.length === 0 ? (
                 <p className="sent-invites-empty">
-                  You have not sent any invitations.
+                  {t("common.invitationsNoneSent")}
                 </p>
               ) : (
                 <table
@@ -777,36 +788,34 @@ export function App() {
                   <thead>
                     <tr style={{ borderBottom: "1px solid #2d4538" }}>
                       <th style={{ textAlign: "left", padding: "8px" }}>
-                        Email
+                        {t("common.tableEmail")}
                       </th>
                       <th style={{ textAlign: "left", padding: "8px" }}>
-                        Family
+                        {t("common.tableFamily")}
                       </th>
                       <th style={{ textAlign: "left", padding: "8px" }}>
-                        Status
+                        {t("common.tableStatus")}
                       </th>
                       <th style={{ textAlign: "left", padding: "8px" }}>
-                        Expires
+                        {t("common.tableExpires")}
                       </th>
                       <th style={{ textAlign: "left", padding: "8px" }}>
-                        Link
+                        {t("common.link")}
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {sentInvites.map((inv) => {
                       const status = inv.acceptedAt
-                        ? "Accepted"
+                        ? t("common.accepted")
                         : inv.rejectedAt
-                          ? "Rejected"
+                          ? t("common.rejected")
                           : inv.revokedAt
-                            ? "Revoked"
+                            ? t("common.revoked")
                             : new Date(inv.expiresAt) < new Date()
-                              ? "Expired"
-                              : "Pending";
-                      const expiry = new Date(
-                        inv.expiresAt,
-                      ).toLocaleDateString();
+                              ? t("common.expired")
+                              : t("common.pending");
+                      const expiry = formatDate(inv.expiresAt, language);
                       const copyLink = async () => {
                         const link = `${window.location.origin}/invite/${inv.id}`;
                         await navigator.clipboard.writeText(link);
@@ -820,7 +829,7 @@ export function App() {
                         >
                           <td style={{ padding: "8px" }}>{inv.email}</td>
                           <td style={{ padding: "8px" }}>
-                            {inv.familyName || "(none)"}
+                            {inv.familyName || "—"}
                           </td>
                           <td style={{ padding: "8px" }}>{status}</td>
                           <td style={{ padding: "8px" }}>{expiry}</td>
@@ -834,7 +843,7 @@ export function App() {
                               }}
                               onClick={copyLink}
                             >
-                              Copy Link
+                              {t("common.copyLink")}
                             </button>
                           </td>
                         </tr>
@@ -851,7 +860,7 @@ export function App() {
             <header className="topbar">
               <div>
                 <p className="eyebrow">{family?.name}</p>
-                <h1>My wishes</h1>
+                <h1>{t("app.myWishes")}</h1>
               </div>
               <button
                 type="button"
@@ -860,25 +869,22 @@ export function App() {
                 onClick={() => {
                   setWishModalTarget({
                     recipientId: user.uid,
-                    recipientName: "Myself",
+                    recipientName: t("app.myself"),
                   });
                   setEditingWish(null);
                   setShowWishModal(true);
                 }}
               >
                 <Plus aria-hidden="true" style={{ width: 16, height: 16 }} />
-                New wish
+                {t("app.newWish")}
               </button>
             </header>
 
             {myWishes.length === 0 ? (
               <div className="empty-state">
                 <Gift aria-hidden="true" className="empty-gift-icon" />
-                <h3>No wishes yet</h3>
-                <p>
-                  Click "New wish" above to add items you are hoping for this
-                  Christmas!
-                </p>
+                <h3>{t("common.noWishes")}</h3>
+                <p>{t("app.noWishesDescription")}</p>
               </div>
             ) : (
               <div className="wish-list">
@@ -906,12 +912,12 @@ export function App() {
                         onClick={() => {
                           setWishModalTarget({
                             recipientId: wish.recipientId,
-                            recipientName: "Myself",
+                            recipientName: t("app.myself"),
                           });
                           setEditingWish(wish);
                           setShowWishModal(true);
                         }}
-                        title="Edit wish"
+                        title={t("common.editWish")}
                       >
                         <Edit3 style={{ width: 14, height: 14 }} />
                       </button>
@@ -928,7 +934,7 @@ export function App() {
                           alignItems: "center",
                         }}
                         onClick={() => handleDeleteWish(wish.id)}
-                        title="Delete wish"
+                        title={t("common.deleteWish")}
                       >
                         <Trash2 style={{ width: 14, height: 14 }} />
                       </button>
@@ -944,7 +950,7 @@ export function App() {
             <header className="topbar">
               <div>
                 <p className="eyebrow">{family?.name}</p>
-                <h1>Christmas wishes</h1>
+                <h1>{t("app.christmasWishes")}</h1>
               </div>
               <div
                 style={{ display: "flex", alignItems: "center", gap: "10px" }}
@@ -963,41 +969,60 @@ export function App() {
                     <Settings
                       style={{ width: 15, height: 15, marginRight: 6 }}
                     />
-                    Settings
+                    {t("app.settings")}
                   </button>
                 )}
                 <div className="privacy-pill">
                   <LockKeyhole aria-hidden="true" />
-                  Surprise privacy enforced
+                  {t("app.privacyEnforced")}
                 </div>
               </div>
             </header>
 
             {familyError && (
               <div className="auth-alert error" role="alert">
-                {familyError}
+                {localizeError(new Error(familyError), t)}
               </div>
             )}
 
             {familyLoading ? (
               <div className="loading-container" style={{ minHeight: 200 }}>
-                <p>Loading family data…</p>
+                <p>{t("common.loadingFamily")}</p>
               </div>
             ) : (
               <>
                 {/* ── Metrics ── */}
-                <section className="summary-grid" aria-label="Family summary">
+                <section
+                  className="summary-grid"
+                  aria-label={t("common.familySummary")}
+                >
                   <div className="metric-card">
-                    <span className="metric-value">{members.length}</span>
-                    <span className="metric-label">members</span>
+                    <span className="metric-value">
+                      {formatNumber(members.length, language)}
+                    </span>
+                    <span className="metric-label">
+                      {t("app.memberCount", {
+                        count: members.length,
+                        formattedCount: formatNumber(members.length, language),
+                      })}
+                    </span>
                   </div>
                   <div className="metric-card">
-                    <span className="metric-value">{totalWishes}</span>
-                    <span className="metric-label">visible items</span>
+                    <span className="metric-value">
+                      {formatNumber(totalWishes, language)}
+                    </span>
+                    <span className="metric-label">
+                      {t("app.visibleCount", {
+                        count: totalWishes,
+                        formattedCount: formatNumber(totalWishes, language),
+                      })}
+                    </span>
                   </div>
                   <div className="metric-card">
-                    <span className="metric-value">{unclaimed}</span>
-                    <span className="metric-label">unclaimed</span>
+                    <span className="metric-value">
+                      {formatNumber(unclaimed, language)}
+                    </span>
+                    <span className="metric-label">{t("app.unclaimed")}</span>
                   </div>
                 </section>
 
@@ -1005,7 +1030,7 @@ export function App() {
                   {/* ── Member list ── */}
                   <section className="panel" id="family">
                     <div className="panel-header">
-                      <h2>Family</h2>
+                      <h2>{t("common.family")}</h2>
                       {isAdmin && (
                         <button
                           className="secondary-action"
@@ -1016,7 +1041,7 @@ export function App() {
                             aria-hidden="true"
                             style={{ width: 14, height: 14 }}
                           />
-                          Add child
+                          {t("app.addChild")}
                         </button>
                       )}
                     </div>
@@ -1037,10 +1062,12 @@ export function App() {
                           <div>
                             <h3>
                               {currentUserMember.displayName}{" "}
-                              <span className="you-badge">you</span>
+                              <span className="you-badge">{t("app.you")}</span>
                             </h3>
                             <p>
-                              {currentUserMember.admin ? "Admin" : "Member"}
+                              {currentUserMember.admin
+                                ? t("common.admin")
+                                : t("common.member")}
                             </p>
                           </div>
                         </article>
@@ -1061,10 +1088,10 @@ export function App() {
                             <h3>{member.displayName}</h3>
                             <p>
                               {member.kind === "managedChild"
-                                ? "Managed child"
+                                ? t("app.managedChild")
                                 : member.admin
-                                  ? "Admin"
-                                  : "Member"}
+                                  ? t("common.admin")
+                                  : t("common.member")}
                             </p>
                           </div>
                         </article>
@@ -1072,8 +1099,8 @@ export function App() {
 
                       {members.length <= 1 && (
                         <p className="empty-members-hint">
-                          No other members yet.
-                          {isAdmin ? " Use Invite to add someone." : ""}
+                          {t("app.noOtherMembers")}
+                          {isAdmin ? ` ${t("common.noOtherMembersAdmin")}` : ""}
                         </p>
                       )}
                     </div>
@@ -1091,8 +1118,10 @@ export function App() {
                     >
                       <h2>
                         {selectedMember
-                          ? `${selectedMember.displayName}'s list`
-                          : "Select a member"}
+                          ? t("common.listFor", {
+                              name: selectedMember.displayName,
+                            })
+                          : t("app.selectMember")}
                       </h2>
                       {selectedMember && isGuardianOfSelected && (
                         <button
@@ -1116,7 +1145,7 @@ export function App() {
                             aria-hidden="true"
                             style={{ width: 14, height: 14 }}
                           />
-                          Add child wish
+                          {t("app.addChildWish")}
                         </button>
                       )}
                       {selectedMember?.id === user.uid && (
@@ -1131,7 +1160,7 @@ export function App() {
                           onClick={() => {
                             setWishModalTarget({
                               recipientId: user.uid,
-                              recipientName: "Myself",
+                              recipientName: t("app.myself"),
                             });
                             setEditingWish(null);
                             setShowWishModal(true);
@@ -1141,23 +1170,27 @@ export function App() {
                             aria-hidden="true"
                             style={{ width: 14, height: 14 }}
                           />
-                          Add wish
+                          {t("common.addWish")}
                         </button>
                       )}
                     </div>
 
                     {!selectedMember ? (
                       <p className="empty-members-hint">
-                        Click a family member to see their wishes.
+                        {t("app.clickMember")}
                       </p>
                     ) : dataError ? (
                       <p className="auth-alert error" role="alert">
-                        {dataError}
+                        {localizeError(new Error(dataError), t)}
                       </p>
                     ) : wishPanelLoading ? (
-                      <p className="empty-members-hint">Loading…</p>
+                      <p className="empty-members-hint">
+                        {t("common.loading")}
+                      </p>
                     ) : memberWishes.length === 0 ? (
-                      <p className="empty-members-hint">No wishes yet.</p>
+                      <p className="empty-members-hint">
+                        {t("common.noWishes")}
+                      </p>
                     ) : (
                       <div className="wish-list">
                         {memberWishes.map((wish) => {
@@ -1216,7 +1249,7 @@ export function App() {
                                         setEditingWish(wish);
                                         setShowWishModal(true);
                                       }}
-                                      title="Edit wish"
+                                      title={t("common.editWish")}
                                     >
                                       <Edit3
                                         style={{ width: 13, height: 13 }}
@@ -1235,7 +1268,7 @@ export function App() {
                                         alignItems: "center",
                                       }}
                                       onClick={() => handleDeleteWish(wish.id)}
-                                      title="Delete wish"
+                                      title={t("common.deleteWish")}
                                     >
                                       <Trash2
                                         style={{ width: 13, height: 13 }}
@@ -1269,7 +1302,7 @@ export function App() {
                                     }
                                     title={
                                       isClaimed && !isMe
-                                        ? "Claimed by someone else"
+                                        ? t("app.claimedBySomeoneElse")
                                         : undefined
                                     }
                                   >
@@ -1277,9 +1310,9 @@ export function App() {
                                       ? "…"
                                       : isClaimed
                                         ? isMe
-                                          ? "Unclaim"
-                                          : "Claimed"
-                                        : "Claim"}
+                                          ? t("common.unclaim")
+                                          : t("common.claimed")
+                                        : t("common.claim")}
                                   </button>
                                 )}
                               </div>
@@ -1301,10 +1334,12 @@ export function App() {
                       }}
                     >
                       <div>
-                        <h2>Hidden ideas</h2>
+                        <h2>{t("app.hiddenIdeas")}</h2>
                         {selectedMember && (
                           <span className="hidden-label">
-                            Not visible to {selectedMember.displayName}
+                            {t("app.notVisibleTo", {
+                              name: selectedMember.displayName,
+                            })}
                           </span>
                         )}
                       </div>
@@ -1323,28 +1358,31 @@ export function App() {
                             aria-hidden="true"
                             style={{ width: 14, height: 14 }}
                           />
-                          Add idea
+                          {t("app.addIdea")}
                         </button>
                       )}
                     </div>
 
                     {!selectedMember ? (
                       <p className="empty-members-hint">
-                        Select a member first.
+                        {t("app.selectMemberFirst")}
                       </p>
                     ) : selectedMember.id === user.uid ? (
                       <p className="empty-members-hint">
-                        Surprise privacy: You cannot view secret gift ideas
-                        planned for yourself.
+                        {t("app.ownHiddenIdeas")}
                       </p>
                     ) : dataError ? (
                       <p className="auth-alert error" role="alert">
-                        {dataError}
+                        {localizeError(new Error(dataError), t)}
                       </p>
                     ) : wishPanelLoading ? (
-                      <p className="empty-members-hint">Loading…</p>
+                      <p className="empty-members-hint">
+                        {t("common.loading")}
+                      </p>
                     ) : memberGiftIdeas.length === 0 ? (
-                      <p className="empty-members-hint">No hidden ideas yet.</p>
+                      <p className="empty-members-hint">
+                        {t("app.noHiddenIdeas")}
+                      </p>
                     ) : (
                       <div className="wish-list">
                         {memberGiftIdeas.map((idea) => {
@@ -1399,7 +1437,7 @@ export function App() {
                                     onClick={() =>
                                       handleDeleteGiftIdea(idea.id)
                                     }
-                                    title="Delete gift idea"
+                                    title={t("common.deleteGiftIdea")}
                                   >
                                     <Trash2 style={{ width: 13, height: 13 }} />
                                   </button>
@@ -1429,7 +1467,7 @@ export function App() {
                                   }
                                   title={
                                     isClaimed && !isMe
-                                      ? "Claimed by someone else"
+                                      ? t("app.claimedBySomeoneElse")
                                       : undefined
                                   }
                                 >
@@ -1437,9 +1475,9 @@ export function App() {
                                     ? "…"
                                     : isClaimed
                                       ? isMe
-                                        ? "Unclaim"
-                                        : "Claimed"
-                                      : "Claim"}
+                                        ? t("common.unclaim")
+                                        : t("common.claimed")
+                                      : t("common.claim")}
                                 </button>
                               </div>
                             </article>
@@ -1455,7 +1493,7 @@ export function App() {
         )}
 
         <footer className="status-line">
-          Firebase project: <code>{projectId}</code>
+          {t("app.firebaseProject")}: <code>{projectId}</code>
         </footer>
       </section>
     </main>

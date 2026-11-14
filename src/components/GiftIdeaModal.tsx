@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { User } from "firebase/auth";
 import { X, LockKeyhole } from "lucide-react";
 import { createGiftIdea } from "../lib/giftIdeas";
 import { GiftIdea } from "../types";
 import { useFirestore } from "../context/firebaseContext";
+import { localizeError } from "../lib/localizeError";
 
 interface GiftIdeaModalProps {
   currentUser: User;
@@ -22,6 +24,7 @@ export function GiftIdeaModal({
   onClose,
   onSuccess,
 }: GiftIdeaModalProps) {
+  const { t } = useTranslation();
   const db = useFirestore();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -31,7 +34,7 @@ export function GiftIdeaModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError("Please enter a gift idea title.");
+      setError(t("giftIdeas.enterTitle"));
       return;
     }
 
@@ -51,7 +54,7 @@ export function GiftIdeaModal({
       );
       onSuccess(newIdea);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add gift idea.");
+      setError(localizeError(err, t));
       setSaving(false);
     }
   };
@@ -63,15 +66,15 @@ export function GiftIdeaModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={`Add secret gift idea for ${recipientName}`}
+        aria-label={t("giftIdeas.addFor", { name: recipientName })}
       >
         <div className="modal-header">
-          <h2>Add secret gift idea</h2>
+          <h2>{t("giftIdeas.addTitle")}</h2>
           <button
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
           >
             <X aria-hidden="true" style={{ width: 18, height: 18 }} />
           </button>
@@ -92,10 +95,7 @@ export function GiftIdeaModal({
             }}
           >
             <LockKeyhole style={{ width: 16, height: 16, flexShrink: 0 }} />
-            <span>
-              This will be hidden from <strong>{recipientName}</strong> and only
-              visible to other family members.
-            </span>
+            <span>{t("giftIdeas.hiddenFrom", { name: recipientName })}</span>
           </div>
 
           {error && (
@@ -105,25 +105,27 @@ export function GiftIdeaModal({
           )}
 
           <div className="form-group">
-            <label htmlFor="idea-title-input">Gift idea</label>
+            <label htmlFor="idea-title-input">{t("giftIdeas.title")}</label>
             <input
               id="idea-title-input"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Board game, Book subscription…"
+              placeholder={t("giftIdeas.titlePlaceholder")}
               required
               autoFocus
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="idea-desc-input">Notes or link (optional)</label>
+            <label htmlFor="idea-desc-input">
+              {t("giftIdeas.descriptionLabel")}
+            </label>
             <textarea
               id="idea-desc-input"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Store link, sizing notes, or why they'd like it…"
+              placeholder={t("giftIdeas.descriptionPlaceholder")}
               rows={3}
               style={{
                 width: "100%",
@@ -141,7 +143,7 @@ export function GiftIdeaModal({
             className="auth-submit-btn"
             disabled={saving || !title.trim()}
           >
-            {saving ? "Saving…" : "Save gift idea"}
+            {saving ? t("giftIdeas.saving") : t("giftIdeas.save")}
           </button>
         </form>
       </div>

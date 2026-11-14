@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { User } from "firebase/auth";
 import { X, Shield, UserMinus, ShieldAlert, Trash2 } from "lucide-react";
 import {
@@ -8,6 +9,7 @@ import {
   softDeleteFamily,
 } from "../lib/families";
 import { Family, FamilyMember } from "../types";
+import { localizeError } from "../lib/localizeError";
 
 interface FamilySettingsModalProps {
   currentUser: User;
@@ -26,6 +28,7 @@ export function FamilySettingsModal({
   onMembersUpdated,
   onFamilyDeleted,
 }: FamilySettingsModalProps) {
+  const { t } = useTranslation();
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deletingFamily, setDeletingFamily] = useState(false);
@@ -41,14 +44,18 @@ export function FamilySettingsModal({
       await toggleAdminRole(family.id, member.id, !member.admin, currentUser);
       onMembersUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to change admin role.");
+      setError(localizeError(err, t));
     } finally {
       setBusyMemberId(null);
     }
   };
 
   const handleRemoveMember = async (member: FamilyMember) => {
-    if (!window.confirm(`Are you sure you want to remove ${member.displayName} from this family?`)) {
+    if (
+      !window.confirm(
+        t("familySettings.confirmRemove", { name: member.displayName }),
+      )
+    ) {
       return;
     }
     setError(null);
@@ -57,7 +64,7 @@ export function FamilySettingsModal({
       await removeFamilyMember(family.id, member.id, currentUser);
       onMembersUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove member.");
+      setError(localizeError(err, t));
     } finally {
       setBusyMemberId(null);
     }
@@ -75,17 +82,22 @@ export function FamilySettingsModal({
     }
 
     if (newGuardians.length === 0) {
-      setError("A child profile must have at least one guardian.");
+      setError(t("familySettings.guardianRequired"));
       return;
     }
 
     setError(null);
     setBusyMemberId(child.id);
     try {
-      await updateChildGuardians(family.id, child.id, newGuardians, currentUser);
+      await updateChildGuardians(
+        family.id,
+        child.id,
+        newGuardians,
+        currentUser,
+      );
       onMembersUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update guardians.");
+      setError(localizeError(err, t));
     } finally {
       setBusyMemberId(null);
     }
@@ -102,7 +114,7 @@ export function FamilySettingsModal({
       await softDeleteFamily(family.id, currentUser);
       onFamilyDeleted();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete family.");
+      setError(localizeError(err, t));
       setDeletingFamily(false);
     }
   };
@@ -114,16 +126,16 @@ export function FamilySettingsModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Family Settings"
+        aria-label={t("familySettings.title", { name: family.name })}
         style={{ maxWidth: "560px", maxHeight: "85vh", overflowY: "auto" }}
       >
         <div className="modal-header">
-          <h2>Family Settings: {family.name}</h2>
+          <h2>{t("familySettings.title", { name: family.name })}</h2>
           <button
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
           >
             <X aria-hidden="true" style={{ width: 18, height: 18 }} />
           </button>
@@ -137,7 +149,9 @@ export function FamilySettingsModal({
           )}
 
           <div>
-            <h3 style={{ fontSize: "1rem", margin: "0 0 12px 0" }}>Manage Members</h3>
+            <h3 style={{ fontSize: "1rem", margin: "0 0 12px 0" }}>
+              {t("familySettings.manageMembers")}
+            </h3>
             <div style={{ display: "grid", gap: "10px" }}>
               {members.map((member) => {
                 const isMe = member.id === currentUser.uid;
@@ -159,9 +173,20 @@ export function FamilySettingsModal({
                       }}
                     >
                       <div>
-                        <strong>{member.displayName}</strong> {isMe && <span className="you-badge">you</span>}
-                        <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "#666" }}>
-                          {member.admin ? "Administrator" : "Member"}
+                        <strong>{member.displayName}</strong>{" "}
+                        {isMe && (
+                          <span className="you-badge">{t("app.you")}</span>
+                        )}
+                        <p
+                          style={{
+                            margin: "2px 0 0",
+                            fontSize: "0.82rem",
+                            color: "#666",
+                          }}
+                        >
+                          {member.admin
+                            ? t("familySettings.administrator")
+                            : t("common.member")}
                         </p>
                       </div>
 
@@ -169,13 +194,25 @@ export function FamilySettingsModal({
                         <button
                           type="button"
                           className="secondary-action"
-                          style={{ fontSize: "0.82rem", minHeight: "32px", padding: "0 10px" }}
+                          style={{
+                            fontSize: "0.82rem",
+                            minHeight: "32px",
+                            padding: "0 10px",
+                          }}
                           disabled={isBusy || (member.admin && !canDemote)}
                           onClick={() => handleToggleAdmin(member)}
-                          title={member.admin && !canDemote ? "Cannot demote the only admin" : undefined}
+                          title={
+                            member.admin && !canDemote
+                              ? t("familySettings.onlyAdmin")
+                              : undefined
+                          }
                         >
-                          <Shield style={{ width: 14, height: 14, marginRight: 4 }} />
-                          {member.admin ? "Demote" : "Make Admin"}
+                          <Shield
+                            style={{ width: 14, height: 14, marginRight: 4 }}
+                          />
+                          {member.admin
+                            ? t("familySettings.demote")
+                            : t("familySettings.makeAdmin")}
                         </button>
 
                         <button
@@ -192,7 +229,7 @@ export function FamilySettingsModal({
                           }}
                           disabled={isBusy || (member.admin && adminCount <= 1)}
                           onClick={() => handleRemoveMember(member)}
-                          title="Remove from family"
+                          title={t("familySettings.removeFromFamily")}
                         >
                           <UserMinus style={{ width: 14, height: 14 }} />
                         </button>
@@ -214,11 +251,25 @@ export function FamilySettingsModal({
                       gap: "8px",
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
                       <div>
                         <strong>{member.displayName}</strong>
-                        <span style={{ marginLeft: 8, fontSize: "0.78rem", background: "#eaeaea", padding: "2px 6px", borderRadius: 4 }}>
-                          Child profile
+                        <span
+                          style={{
+                            marginLeft: 8,
+                            fontSize: "0.78rem",
+                            background: "#eaeaea",
+                            padding: "2px 6px",
+                            borderRadius: 4,
+                          }}
+                        >
+                          {t("familySettings.childProfile")}
                         </span>
                       </div>
                       <button
@@ -235,17 +286,34 @@ export function FamilySettingsModal({
                         }}
                         disabled={isBusy}
                         onClick={() => handleRemoveMember(member)}
-                        title="Remove child profile"
+                        title={t("familySettings.removeChild")}
                       >
                         <UserMinus style={{ width: 14, height: 14 }} />
                       </button>
                     </div>
 
                     <div>
-                      <span style={{ fontSize: "0.82rem", color: "#555", fontWeight: 600 }}>Guardians:</span>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "4px" }}>
+                      <span
+                        style={{
+                          fontSize: "0.82rem",
+                          color: "#555",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {t("familySettings.guardians")}
+                      </span>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "8px",
+                          marginTop: "4px",
+                        }}
+                      >
                         {adultMembers.map((adult) => {
-                          const isGuardian = member.guardianIds?.includes(adult.id);
+                          const isGuardian = member.guardianIds?.includes(
+                            adult.id,
+                          );
                           return (
                             <label
                               key={adult.id}
@@ -256,7 +324,9 @@ export function FamilySettingsModal({
                                 fontSize: "0.82rem",
                                 padding: "2px 8px",
                                 background: isGuardian ? "#e6f4ea" : "#f1f1f1",
-                                border: isGuardian ? "1px solid #a8dab5" : "1px solid #dcdcdc",
+                                border: isGuardian
+                                  ? "1px solid #a8dab5"
+                                  : "1px solid #dcdcdc",
                                 borderRadius: "4px",
                                 cursor: "pointer",
                               }}
@@ -265,7 +335,9 @@ export function FamilySettingsModal({
                                 type="checkbox"
                                 checked={isGuardian}
                                 disabled={isBusy}
-                                onChange={() => handleToggleGuardian(member, adult.id)}
+                                onChange={() =>
+                                  handleToggleGuardian(member, adult.id)
+                                }
                               />
                               {adult.displayName}
                             </label>
@@ -286,12 +358,27 @@ export function FamilySettingsModal({
               borderTop: "1px solid #eee",
             }}
           >
-            <h4 style={{ color: "#c92a2a", fontSize: "0.95rem", margin: "0 0 8px 0", display: "flex", alignItems: "center", gap: 6 }}>
+            <h4
+              style={{
+                color: "#c92a2a",
+                fontSize: "0.95rem",
+                margin: "0 0 8px 0",
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
               <ShieldAlert style={{ width: 16, height: 16 }} />
-              Danger Zone
+              {t("familySettings.dangerZone")}
             </h4>
-            <p style={{ fontSize: "0.85rem", color: "#666", margin: "0 0 10px 0" }}>
-              Soft-delete this family. Family members will no longer see it or its wishlists.
+            <p
+              style={{
+                fontSize: "0.85rem",
+                color: "#666",
+                margin: "0 0 10px 0",
+              }}
+            >
+              {t("familySettings.deleteExplanation")}
             </p>
             {confirmDelete ? (
               <div style={{ display: "flex", gap: "8px" }}>
@@ -308,14 +395,16 @@ export function FamilySettingsModal({
                   disabled={deletingFamily}
                   onClick={handleDeleteFamily}
                 >
-                  {deletingFamily ? "Deleting…" : "Confirm Delete Family"}
+                  {deletingFamily
+                    ? t("familySettings.deleting")
+                    : t("familySettings.confirmDelete")}
                 </button>
                 <button
                   type="button"
                   className="secondary-action"
                   onClick={() => setConfirmDelete(false)}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </button>
               </div>
             ) : (
@@ -335,7 +424,7 @@ export function FamilySettingsModal({
                 onClick={handleDeleteFamily}
               >
                 <Trash2 style={{ width: 16, height: 16 }} />
-                Delete Family
+                {t("familySettings.deleteFamily")}
               </button>
             )}
           </div>

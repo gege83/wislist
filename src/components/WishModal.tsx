@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { User } from "firebase/auth";
 import { X } from "lucide-react";
 import { createWish, updateWish } from "../lib/wishes";
 import { Wish } from "../types";
 import { useFirestore } from "../context/firebaseContext";
+import { localizeError } from "../lib/localizeError";
 
 interface WishModalProps {
   currentUser: User;
@@ -24,6 +26,7 @@ export function WishModal({
   onClose,
   onSuccess,
 }: WishModalProps) {
+  const { t } = useTranslation();
   const db = useFirestore();
   const isEditing = !!existingWish;
   const [title, setTitle] = useState(existingWish?.title ?? "");
@@ -36,11 +39,11 @@ export function WishModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError("Please enter a wish title.");
+      setError(t("wishes.enterTitle"));
       return;
     }
     if (!isEditing && !currentFamilyId) {
-      setError("No active family selected.");
+      setError(t("wishes.noFamily"));
       return;
     }
 
@@ -76,7 +79,7 @@ export function WishModal({
         onSuccess(newWish);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save wish.");
+      setError(localizeError(err, t));
       setSaving(false);
     }
   };
@@ -92,25 +95,25 @@ export function WishModal({
         aria-modal="true"
         aria-label={
           isEditing
-            ? "Edit wish"
+            ? t("wishes.editWish")
             : isSelf
-              ? "Add a wish"
-              : `Add wish for ${recipientName}`
+              ? t("wishes.addWish")
+              : t("common.wishFor", { name: recipientName })
         }
       >
         <div className="modal-header">
           <h2>
             {isEditing
-              ? "Edit wish"
+              ? t("wishes.editWish")
               : isSelf
-                ? "Add a wish"
-                : `Add wish for ${recipientName}`}
+                ? t("wishes.addWish")
+                : t("common.wishFor", { name: recipientName })}
           </h2>
           <button
             type="button"
             className="modal-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
           >
             <X aria-hidden="true" style={{ width: 18, height: 18 }} />
           </button>
@@ -124,13 +127,13 @@ export function WishModal({
           )}
 
           <div className="form-group">
-            <label htmlFor="wish-title-input">What are you wishing for?</label>
+            <label htmlFor="wish-title-input">{t("wishes.whatWish")}</label>
             <input
               id="wish-title-input"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Wool sweater, size M"
+              placeholder={t("wishes.titlePlaceholder")}
               required
               autoFocus
             />
@@ -138,13 +141,13 @@ export function WishModal({
 
           <div className="form-group">
             <label htmlFor="wish-desc-input">
-              Description or details (optional)
+              {t("wishes.descriptionLabel")}
             </label>
             <textarea
               id="wish-desc-input"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Link, color preference, where to find it…"
+              placeholder={t("wishes.descriptionPlaceholder")}
               rows={3}
               style={{
                 width: "100%",
@@ -162,7 +165,11 @@ export function WishModal({
             className="auth-submit-btn"
             disabled={saving || !title.trim()}
           >
-            {saving ? "Saving…" : isEditing ? "Save changes" : "Add wish"}
+            {saving
+              ? t("wishes.saving")
+              : isEditing
+                ? t("common.saveChanges")
+                : t("wishes.addWish")}
           </button>
         </form>
       </div>

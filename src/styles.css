@@ -2,7 +2,12 @@
   color: #192720;
   background: #f7f3e9;
   font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
     sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -53,6 +58,33 @@ button {
   padding: 24px;
   background: var(--pine-deep);
   color: #fffaf0;
+}
+
+.language-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: inherit;
+  font-size: 0.85rem;
+}
+
+.language-switcher select {
+  min-height: 34px;
+  max-width: 150px;
+  padding: 4px 8px;
+  border: 1px solid #aebbb2;
+  border-radius: 6px;
+  background: #fff;
+  color: #192720;
+  font: inherit;
+}
+
+.auth-card > .language-switcher,
+.setup-card > .language-switcher {
+  justify-content: flex-end;
+  margin: -12px 0 20px;
+  color: #52645a;
 }
 
 .brand {
@@ -109,7 +141,10 @@ button {
   text-align: left;
   text-decoration: none;
   border-radius: 8px;
-  transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .nav-item.active,
@@ -392,8 +427,9 @@ code {
   background: #ffffff;
   border: 1px solid #dfd8c9;
   border-radius: 16px;
-  box-shadow: 0 10px 25px -5px rgba(24, 35, 31, 0.05),
-              0 8px 10px -6px rgba(24, 35, 31, 0.05);
+  box-shadow:
+    0 10px 25px -5px rgba(24, 35, 31, 0.05),
+    0 8px 10px -6px rgba(24, 35, 31, 0.05);
 }
 
 .auth-header {
@@ -455,7 +491,9 @@ code {
   border-radius: 8px;
   font-weight: 600;
   color: #2c3b34;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .google-btn:hover:not(:disabled) {
@@ -516,7 +554,9 @@ code {
   color: #18231f;
   background: #fffdfa;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 
 .form-group input:focus {
@@ -614,7 +654,9 @@ code {
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .sign-out-btn:hover {
@@ -766,7 +808,9 @@ code {
   color: #275341;
   font-weight: 600;
   font-size: 0.9rem;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .unclaim-btn:hover:not(:disabled) {
@@ -856,8 +900,9 @@ code {
   background: #ffffff;
   border: 1px solid #dfd8c9;
   border-radius: 16px;
-  box-shadow: 0 10px 25px -5px rgba(24, 35, 31, 0.05),
-              0 8px 10px -6px rgba(24, 35, 31, 0.05);
+  box-shadow:
+    0 10px 25px -5px rgba(24, 35, 31, 0.05),
+    0 8px 10px -6px rgba(24, 35, 31, 0.05);
 }
 
 .setup-header {
@@ -889,7 +934,10 @@ code {
   color: #4b5850;
   font-weight: 600;
   font-size: 0.88rem;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
 .setup-tab.active {
@@ -949,7 +997,9 @@ code {
 /* ── Member row states ──────────────────────────────────────────────────── */
 .member-row--clickable {
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 }
 
 .member-row--clickable:hover {

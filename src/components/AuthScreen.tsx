@@ -1,8 +1,12 @@
 import { useState, FormEvent } from "react";
 import { Gift, LogIn, UserPlus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/authContext";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { localizeError } from "../lib/localizeError";
 
 export function AuthScreen() {
+  const { t } = useTranslation();
   const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
@@ -19,27 +23,14 @@ export function AuthScreen() {
     try {
       if (isSignUp) {
         if (!displayName.trim()) {
-          throw new Error("Please enter your name.");
+          throw new Error(t("auth.enterName"));
         }
         await signUpWithEmail(email, password, displayName.trim());
       } else {
         await signInWithEmail(email, password);
       }
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        // Map common Firebase auth error codes
-        if (err.message.includes("auth/invalid-credential")) {
-          setError("Invalid email or password.");
-        } else if (err.message.includes("auth/email-already-in-use")) {
-          setError("This email is already registered. Please sign in instead.");
-        } else if (err.message.includes("auth/weak-password")) {
-          setError("Password should be at least 6 characters.");
-        } else {
-          setError(err.message);
-        }
-      } else {
-        setError("An error occurred during authentication.");
-      }
+      setError(localizeError(err, t));
     } finally {
       setLoading(false);
     }
@@ -51,11 +42,7 @@ export function AuthScreen() {
     try {
       await signInWithGoogle();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Failed to sign in with Google.");
-      }
+      setError(localizeError(err, t));
     } finally {
       setLoading(false);
     }
@@ -64,15 +51,14 @@ export function AuthScreen() {
   return (
     <div className="auth-container">
       <div className="auth-card">
+        <LanguageSwitcher />
         <div className="auth-header">
           <div className="auth-logo">
             <Gift aria-hidden="true" />
           </div>
-          <h1>{isSignUp ? "Create your account" : "Welcome back"}</h1>
+          <h1>{isSignUp ? t("auth.createAccount") : t("auth.welcomeBack")}</h1>
           <p className="auth-subtitle">
-            {isSignUp
-              ? "Join your family to share Christmas wishes with surprise privacy"
-              : "Sign in to coordinate gift planning and share wishes"}
+            {isSignUp ? t("auth.signUpSubtitle") : t("auth.signInSubtitle")}
           </p>
         </div>
 
@@ -112,22 +98,22 @@ export function AuthScreen() {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          Continue with Google
+          {t("auth.continueGoogle")}
         </button>
 
         <div className="auth-divider">
-          <span>or continue with email</span>
+          <span>{t("auth.orEmail")}</span>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
           {isSignUp && (
             <div className="form-group">
-              <label htmlFor="displayName">Display Name</label>
+              <label htmlFor="displayName">{t("auth.displayName")}</label>
               <input
                 id="displayName"
                 type="text"
                 required
-                placeholder="e.g. Sarah Connor"
+                placeholder={t("auth.displayNamePlaceholder")}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 disabled={loading}
@@ -136,12 +122,12 @@ export function AuthScreen() {
           )}
 
           <div className="form-group">
-            <label htmlFor="email">Email Address</label>
+            <label htmlFor="email">{t("auth.emailAddress")}</label>
             <input
               id="email"
               type="email"
               required
-              placeholder="you@example.com"
+              placeholder={t("auth.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={loading}
@@ -149,7 +135,7 @@ export function AuthScreen() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">{t("auth.password")}</label>
             <input
               id="password"
               type="password"
@@ -161,18 +147,14 @@ export function AuthScreen() {
             />
           </div>
 
-          <button
-            type="submit"
-            className="auth-submit-btn"
-            disabled={loading}
-          >
+          <button type="submit" className="auth-submit-btn" disabled={loading}>
             {isSignUp ? (
               <>
-                <UserPlus aria-hidden="true" /> Create Account
+                <UserPlus aria-hidden="true" /> {t("auth.create")}
               </>
             ) : (
               <>
-                <LogIn aria-hidden="true" /> Sign In
+                <LogIn aria-hidden="true" /> {t("auth.signIn")}
               </>
             )}
           </button>
@@ -181,7 +163,7 @@ export function AuthScreen() {
         <div className="auth-toggle">
           {isSignUp ? (
             <p>
-              Already have an account?{" "}
+              {t("auth.alreadyAccount")}{" "}
               <button
                 type="button"
                 className="link-btn"
@@ -190,12 +172,12 @@ export function AuthScreen() {
                   setError(null);
                 }}
               >
-                Sign In
+                {t("auth.signIn")}
               </button>
             </p>
           ) : (
             <p>
-              Don't have an account?{" "}
+              {t("auth.noAccount")}{" "}
               <button
                 type="button"
                 className="link-btn"
@@ -204,7 +186,7 @@ export function AuthScreen() {
                   setError(null);
                 }}
               >
-                Create Account
+                {t("auth.create")}
               </button>
             </p>
           )}

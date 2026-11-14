@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Gift, Home, Mail, RefreshCw, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/authContext";
 import { normalizeEmail } from "../lib/auth";
 import {
@@ -10,6 +11,9 @@ import {
 } from "../lib/families";
 import { Invite, UserProfile } from "../types";
 import { useFirestore } from "../context/firebaseContext";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { formatDate } from "../lib/locale";
+import { localizeError } from "../lib/localizeError";
 
 interface FamilySetupScreenProps {
   onFamilyReady: (familyId: string) => void;
@@ -20,6 +24,7 @@ export function FamilySetupScreen({
   onFamilyReady,
   error: externalError,
 }: FamilySetupScreenProps) {
+  const { t, i18n } = useTranslation();
   const db = useFirestore();
   const { user, profile, refreshProfile } = useAuth();
   const [tab, setTab] = useState<"create" | "invite">("create");
@@ -49,9 +54,7 @@ export function FamilySetupScreen({
         setTab("invite");
       }
     } catch (err) {
-      setLocalError(
-        err instanceof Error ? err.message : "Failed to look up invites.",
-      );
+      setLocalError(err instanceof Error ? err.message : "unknown");
     } finally {
       setLoadingInvites(false);
     }
@@ -83,10 +86,12 @@ export function FamilySetupScreen({
   /** Build a minimal UserProfile from the Firebase User when Firestore profile hasn't loaded yet. */
   const resolveProfile = (): UserProfile => {
     if (profile) return profile;
-    if (!user) throw new Error("Not signed in.");
+    if (!user) throw new Error(t("setup.notSignedIn"));
     return {
       displayName:
-        user.displayName || user.email?.split("@")[0] || "Family Member",
+        user.displayName ||
+        user.email?.split("@")[0] ||
+        t("common.familyMember"),
       email: user.email ?? "",
       normalizedEmail: normalizeEmail(user.email ?? ""),
       createdAt: new Date().toISOString(),
@@ -114,9 +119,7 @@ export function FamilySetupScreen({
       }
       onFamilyReady(family.id);
     } catch (err) {
-      setLocalError(
-        err instanceof Error ? err.message : "Failed to create family.",
-      );
+      setLocalError(err instanceof Error ? err.message : "unknown");
     } finally {
       setCreating(false);
     }
@@ -141,9 +144,7 @@ export function FamilySetupScreen({
       }
       onFamilyReady(familyId);
     } catch (err) {
-      setLocalError(
-        err instanceof Error ? err.message : "Failed to accept invite.",
-      );
+      setLocalError(err instanceof Error ? err.message : "unknown");
     } finally {
       setAcceptingId(null);
     }
@@ -160,9 +161,7 @@ export function FamilySetupScreen({
         prev ? prev.filter((i) => i.id !== invite.id) : null,
       );
     } catch (err) {
-      setLocalError(
-        err instanceof Error ? err.message : "Failed to decline invite.",
-      );
+      setLocalError(err instanceof Error ? err.message : "unknown");
     } finally {
       setRejectingId(null);
     }
@@ -171,14 +170,13 @@ export function FamilySetupScreen({
   return (
     <div className="setup-container">
       <div className="setup-card">
+        <LanguageSwitcher />
         <div className="setup-header">
           <div className="auth-logo">
             <Gift aria-hidden="true" />
           </div>
-          <h1>Welcome to Wishlist</h1>
-          <p className="auth-subtitle">
-            Create a new family group or accept an invite to join one.
-          </p>
+          <h1>{t("setup.welcome")}</h1>
+          <p className="auth-subtitle">{t("setup.subtitle")}</p>
         </div>
 
         <div className="setup-tabs">
@@ -191,7 +189,7 @@ export function FamilySetupScreen({
             }}
           >
             <Home aria-hidden="true" style={{ width: 16, height: 16 }} />
-            Create family
+            {t("setup.createTab")}
           </button>
           <button
             type="button"
@@ -201,25 +199,25 @@ export function FamilySetupScreen({
               setLocalError(null);
             }}
           >
-            <Mail aria-hidden="true" style={{ width: 16, height: 16 }} />I have
-            an invite
+            <Mail aria-hidden="true" style={{ width: 16, height: 16 }} />
+            {t("setup.inviteTab")}
           </button>
         </div>
 
         {displayError && (
           <div className="auth-alert error" role="alert">
-            {displayError}
+            {displayError ? localizeError(new Error(displayError), t) : null}
           </div>
         )}
 
         {tab === "create" && (
           <form className="auth-form" onSubmit={handleCreate}>
             <div className="form-group">
-              <label htmlFor="family-name">Family name</label>
+              <label htmlFor="family-name">{t("setup.familyName")}</label>
               <input
                 id="family-name"
                 type="text"
-                placeholder="e.g. The Johnson Family"
+                placeholder={t("setup.familyNamePlaceholder")}
                 value={familyName}
                 onChange={(e) => setFamilyName(e.target.value)}
                 required
@@ -231,7 +229,7 @@ export function FamilySetupScreen({
               className="auth-submit-btn"
               disabled={creating || !familyName.trim()}
             >
-              {creating ? "Creating…" : "Create family"}
+              {creating ? t("setup.creating") : t("setup.createFamily")}
             </button>
           </form>
         )}
@@ -240,7 +238,7 @@ export function FamilySetupScreen({
           <>
             <form className="auth-form" onSubmit={handleLookupInvites}>
               <div className="form-group">
-                <label htmlFor="invite-email">Your email address</label>
+                <label htmlFor="invite-email">{t("setup.yourEmail")}</label>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     id="invite-email"
@@ -277,7 +275,7 @@ export function FamilySetupScreen({
                           : undefined,
                       }}
                     />
-                    {loadingInvites ? "Checking…" : "Find"}
+                    {loadingInvites ? t("common.checking") : t("common.find")}
                   </button>
                 </div>
               </div>
@@ -287,7 +285,7 @@ export function FamilySetupScreen({
               <div className="invite-results">
                 {pendingInvites.length === 0 ? (
                   <p className="invite-empty">
-                    No pending invites found for that address.
+                    {t("setup.noPendingForAddress")}
                   </p>
                 ) : (
                   <ul className="invite-list">
@@ -314,11 +312,17 @@ export function FamilySetupScreen({
                               <span className="invite-family-label">
                                 {inv.familyName
                                   ? `${inv.familyName} Family`
-                                  : "Family invite"}
+                                  : t("setup.familyInvite")}
                               </span>
                               <p className="invite-expires">
-                                Expires{" "}
-                                {new Date(inv.expiresAt).toLocaleDateString()}
+                                {t("common.expires", {
+                                  date: formatDate(
+                                    inv.expiresAt,
+                                    i18n.language.startsWith("hu")
+                                      ? "hu"
+                                      : "en",
+                                  ),
+                                })}
                               </p>
                             </div>
                           </div>
@@ -341,7 +345,7 @@ export function FamilySetupScreen({
                                   color: "#fca5a5",
                                 }}
                               >
-                                Decline this invite?
+                                {t("setup.declinePrompt")}
                               </span>
                               <div style={{ display: "flex", gap: "6px" }}>
                                 <button
@@ -359,8 +363,8 @@ export function FamilySetupScreen({
                                   onClick={() => handleReject(inv)}
                                 >
                                   {rejectingId === inv.id
-                                    ? "Declining…"
-                                    : "Yes, decline"}
+                                    ? t("setup.declining")
+                                    : t("setup.yesDecline")}
                                 </button>
                                 <button
                                   type="button"
@@ -375,7 +379,7 @@ export function FamilySetupScreen({
                                   }}
                                   onClick={() => setConfirmRejectId(null)}
                                 >
-                                  Cancel
+                                  {t("common.cancel")}
                                 </button>
                               </div>
                             </div>
@@ -411,7 +415,7 @@ export function FamilySetupScreen({
                                   aria-hidden="true"
                                   style={{ width: 13, height: 13 }}
                                 />
-                                Decline
+                                {t("common.decline")}
                               </button>
                               <button
                                 type="button"
@@ -429,7 +433,9 @@ export function FamilySetupScreen({
                                   rejectingId === inv.id
                                 }
                               >
-                                {acceptingId === inv.id ? "Joining…" : "Accept"}
+                                {acceptingId === inv.id
+                                  ? t("setup.joining")
+                                  : t("common.accept")}
                               </button>
                             </div>
                           )}

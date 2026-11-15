@@ -204,13 +204,13 @@ describe("Surprise Privacy & Gift Coordination", () => {
 
     // And Alice has both claimed and unclaimed wishes
     const claimedWish = await alice.addsWish({ title: "Claimed Wish" });
-    const unclaimedWish = await alice.addsWish({ title: "Unclaimed Wish" });
+    await alice.addsWish({ title: "Unclaimed Wish" });
 
     // And Alice has both claimed and unclaimed gift ideas
     const claimedGiftIdea = await charlie.addsGiftIdeaFor(alice, {
       title: "Claimed Gift Idea",
     });
-    const unclaimedGiftIdea = await charlie.addsGiftIdeaFor(alice, {
+    await charlie.addsGiftIdeaFor(alice, {
       title: "Unclaimed Gift Idea",
     });
 
@@ -250,4 +250,3 @@ describe("Surprise Privacy & Gift Coordination", () => {
     await bob.expectsUnclaimedOnlyFilterToBeUnavailable();
   });
 });
-

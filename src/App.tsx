@@ -37,7 +37,7 @@ import {
 import { deleteWish, subscribeWishesForRecipient } from "./lib/wishes";
 import { deleteGiftIdea } from "./lib/giftIdeas";
 import { claimItem, unclaimItem } from "./lib/claims";
-import { Wish, Invite } from "./types";
+import { FamilyMember, Wish, Invite } from "./types";
 import {
   acceptInviteAndRefresh,
   refreshInviteLists,
@@ -183,10 +183,6 @@ export function App() {
   const userId = user?.uid;
   const wishPanelLoading = Boolean(selectedMember && dataLoading);
 
-  useEffect(() => {
-    setUnclaimedOnly(true);
-  }, [currentView, familyId, selectedMember?.id]);
-
   // ── Real-time my own wishes subscription ─────────────────────────────────
   useEffect(() => {
     if (!userId || !familyId || currentView !== "wishes") return;
@@ -266,6 +262,21 @@ export function App() {
       ? memberGiftIdeas.filter((idea) => !claims[`giftIdea_${idea.id}`])
       : memberGiftIdeas;
 
+  const navigateToView = (view: "family" | "wishes" | "claims" | "invites") => {
+    setUnclaimedOnly(true);
+    setCurrentView(view);
+  };
+
+  const selectFamilyMember = (member: FamilyMember) => {
+    setUnclaimedOnly(true);
+    selectMember(member);
+  };
+
+  const selectAnotherFamily = (familyId: string) => {
+    setUnclaimedOnly(true);
+    void selectFamily(familyId);
+  };
+
   const isGuardianOfSelected =
     selectedMember?.kind === "managedChild" &&
     (selectedMember.guardianIds?.includes(user?.uid ?? "") || isAdmin);
@@ -310,7 +321,7 @@ export function App() {
       /* non-fatal */
     }
     await loadFamily(joinedFamilyId);
-    setCurrentView("family");
+    navigateToView("family");
   };
 
   const handleRejectInvite = async (inv: Invite) => {
@@ -333,7 +344,7 @@ export function App() {
       addMember(child);
       setChildName("");
       setShowChildModal(false);
-      selectMember(child);
+      selectFamilyMember(child);
     } catch (err) {
       setChildError(err instanceof Error ? err.message : "unknown");
     } finally {
@@ -609,7 +620,7 @@ export function App() {
             </label>
             <select
               value={family?.id ?? ""}
-              onChange={(e) => void selectFamily(e.target.value)}
+              onChange={(e) => selectAnotherFamily(e.target.value)}
               style={{
                 background: "#22332c",
                 color: "#fff",
@@ -643,7 +654,7 @@ export function App() {
           <button
             type="button"
             className={`nav-item ${currentView === "family" ? "active" : ""}`}
-            onClick={() => setCurrentView("family")}
+            onClick={() => navigateToView("family")}
           >
             <Users aria-hidden="true" />
             {t("common.family")}
@@ -651,7 +662,7 @@ export function App() {
           <button
             type="button"
             className={`nav-item ${currentView === "wishes" ? "active" : ""}`}
-            onClick={() => setCurrentView("wishes")}
+            onClick={() => navigateToView("wishes")}
           >
             <ListChecks aria-hidden="true" />
             {t("app.myWishes")}
@@ -659,7 +670,7 @@ export function App() {
           <button
             type="button"
             className={`nav-item ${currentView === "claims" ? "active" : ""}`}
-            onClick={() => setCurrentView("claims")}
+            onClick={() => navigateToView("claims")}
           >
             <ShieldCheck aria-hidden="true" />
             {t("app.myClaims")}
@@ -667,7 +678,7 @@ export function App() {
           <button
             type="button"
             className={`nav-item ${currentView === "invites" ? "active" : ""}`}
-            onClick={() => setCurrentView("invites")}
+            onClick={() => navigateToView("invites")}
           >
             <Mail aria-hidden="true" />
             {t("app.invitations")}
@@ -733,7 +744,7 @@ export function App() {
                 <button
                   type="button"
                   className="invite-alert-view-btn"
-                  onClick={() => setCurrentView("invites")}
+                  onClick={() => navigateToView("invites")}
                 >
                   {t("app.viewRespond")}
                 </button>
@@ -750,7 +761,7 @@ export function App() {
           )}
 
         {currentView === "claims" ? (
-          <MyClaimsScreen onBack={() => setCurrentView("family")} />
+          <MyClaimsScreen onBack={() => navigateToView("family")} />
         ) : currentView === "invites" ? (
           <>
             <InvitationsScreen
@@ -759,7 +770,7 @@ export function App() {
               onRefresh={loadPendingInvites}
               onAccept={handleAcceptInvite}
               onReject={handleRejectInvite}
-              onBack={() => setCurrentView("family")}
+              onBack={() => navigateToView("family")}
             />
 
             {/*
@@ -1085,11 +1096,12 @@ export function App() {
                         <article
                           className={`member-row member-row--clickable ${selectedMember?.id === currentUserMember.id ? "member-row--selected" : ""}`}
                           key={currentUserMember.id}
-                          onClick={() => selectMember(currentUserMember)}
+                          onClick={() => selectFamilyMember(currentUserMember)}
                           role="button"
                           tabIndex={0}
                           onKeyDown={(e) =>
-                            e.key === "Enter" && selectMember(currentUserMember)
+                            e.key === "Enter" &&
+                            selectFamilyMember(currentUserMember)
                           }
                         >
                           <div>
@@ -1110,11 +1122,11 @@ export function App() {
                         <article
                           className={`member-row member-row--clickable ${selectedMember?.id === member.id ? "member-row--selected" : ""}`}
                           key={member.id}
-                          onClick={() => selectMember(member)}
+                          onClick={() => selectFamilyMember(member)}
                           role="button"
                           tabIndex={0}
                           onKeyDown={(e) =>
-                            e.key === "Enter" && selectMember(member)
+                            e.key === "Enter" && selectFamilyMember(member)
                           }
                         >
                           <div>

@@ -8,7 +8,15 @@
  * So that gift ideas and claims remain a complete surprise to the recipient
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+  afterEach,
+} from "vitest";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { WishlistAppDsl } from "./prototype/dsl";
 import { SubcutaneousDriver } from "./driver/SubcutaneousDriver";
@@ -36,6 +44,12 @@ describe("Surprise Privacy & Gift Coordination", () => {
     await testEnv.clearFirestore();
     driver = new SubcutaneousDriver(testEnv);
     wishlist = new WishlistAppDsl(driver);
+  });
+
+  afterEach(async () => {
+    if (driver) {
+      await driver.cleanup();
+    }
   });
 
   it("1. Wish Claiming: hides claims from the recipient while showing them to other family members", async () => {
@@ -176,6 +190,64 @@ describe("Surprise Privacy & Gift Coordination", () => {
 
     // And Alice's Surprise Privacy is preserved throughout
     await alice.expectsWish(wish).toNotBeClaimed();
+  });
+
+  it("7. Unclaimed Filter: shows unclaimed wishes and gift ideas by default and cannot filter the member's own wishes", async () => {
+    // Given Alice, Bob, and Charlie have joined a Family
+    const smiths = await wishlist.createFamily("The Smiths", "Alice");
+    const alice = await smiths.member("Alice");
+    const bob = await smiths.withMember("Bob", "adult");
+    const charlie = await smiths.withMember("Charlie", "adult");
+
+    // And Bob has a wish in his own list
+    await bob.addsWish({ title: "Bob's Own Wish" });
+
+    // And Alice has both claimed and unclaimed wishes
+    const claimedWish = await alice.addsWish({ title: "Claimed Wish" });
+    const unclaimedWish = await alice.addsWish({ title: "Unclaimed Wish" });
+
+    // And Alice has both claimed and unclaimed gift ideas
+    const claimedGiftIdea = await charlie.addsGiftIdeaFor(alice, {
+      title: "Claimed Gift Idea",
+    });
+    const unclaimedGiftIdea = await charlie.addsGiftIdeaFor(alice, {
+      title: "Unclaimed Gift Idea",
+    });
+
+    // And Charlie claims a wish while Bob claims a gift idea
+    await charlie.claimsWish(claimedWish);
+    await bob.claimsGiftIdea(claimedGiftIdea);
+
+    // When Bob views Alice's Family page
+    await bob.viewsFamilyMember("Alice");
+
+    // Then the single unclaimed-only filter is enabled by default
+    await bob.expectsUnclaimedOnlyFilterToBeEnabled();
+
+    // And only unclaimed wishes and gift ideas are visible
+    await bob.expectsWishToBeVisible("Unclaimed Wish");
+    await bob.expectsWishToBeHidden("Claimed Wish");
+    await bob.expectsGiftIdeaToBeVisible("Unclaimed Gift Idea");
+    await bob.expectsGiftIdeaToBeHidden("Claimed Gift Idea");
+
+    // When Bob turns the filter off
+    await bob.setsUnclaimedOnlyFilter(false);
+
+    // Then claimed wishes and gift ideas are visible again
+    await bob.expectsWishToBeVisible("Claimed Wish");
+    await bob.expectsGiftIdeaToBeVisible("Claimed Gift Idea");
+
+    // When Bob turns the filter back on
+    await bob.setsUnclaimedOnlyFilter(true);
+
+    // Then claimed wishes and gift ideas are hidden again
+    await bob.expectsWishToBeHidden("Claimed Wish");
+    await bob.expectsGiftIdeaToBeHidden("Claimed Gift Idea");
+
+    // And Bob's own wishes remain unfiltered, without an unclaimed-only control
+    await bob.viewsMyWishes();
+    await bob.expectsWishToBeVisible("Bob's Own Wish");
+    await bob.expectsUnclaimedOnlyFilterToBeUnavailable();
   });
 });
 

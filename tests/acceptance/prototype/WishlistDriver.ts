@@ -56,6 +56,17 @@ export interface MemberSessionDriver {
   // Observations (What this member perceives through their interface)
   getWishesFor(recipientName: string): Promise<WishView[]>;
   getGiftIdeasFor(recipientName: string): Promise<GiftIdeaView[]>;
+
+  // Family list filter
+  selectFamilyMember(recipientName: string): Promise<void>;
+  setUnclaimedOnlyFilter(enabled: boolean): Promise<void>;
+  isUnclaimedOnlyFilterEnabled(): Promise<boolean>;
+  hasUnclaimedOnlyFilter(): Promise<boolean>;
+  isWishVisible(title: string): Promise<boolean>;
+  waitForWishToBeHidden(title: string): Promise<void>;
+  isGiftIdeaVisible(title: string): Promise<boolean>;
+  waitForGiftIdeaToBeHidden(title: string): Promise<void>;
+  openMyWishes(): Promise<void>;
 }
 
 export interface WishlistDriver {

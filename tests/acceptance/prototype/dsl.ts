@@ -104,6 +104,54 @@ export class MemberDsl {
     await this.session.unclaimWish(wish.id);
   }
 
+  async viewsFamilyMember(recipientName: string): Promise<void> {
+    await this.session.selectFamilyMember(recipientName);
+  }
+
+  async setsUnclaimedOnlyFilter(enabled: boolean): Promise<void> {
+    await this.session.setUnclaimedOnlyFilter(enabled);
+  }
+
+  async expectsUnclaimedOnlyFilterToBeEnabled(): Promise<void> {
+    expect(
+      await this.session.isUnclaimedOnlyFilterEnabled(),
+      `Expected the unclaimed-only filter to start enabled for ${this.name}.`,
+    ).toBe(true);
+  }
+
+  async expectsUnclaimedOnlyFilterToBeUnavailable(): Promise<void> {
+    expect(
+      await this.session.hasUnclaimedOnlyFilter(),
+      `Expected ${this.name} not to have an unclaimed-only filter on their own wishes.`,
+    ).toBe(false);
+  }
+
+  async expectsWishToBeVisible(title: string): Promise<void> {
+    expect(
+      await this.session.isWishVisible(title),
+      `Expected wish "${title}" to be visible to ${this.name}.`,
+    ).toBe(true);
+  }
+
+  async expectsWishToBeHidden(title: string): Promise<void> {
+    await this.session.waitForWishToBeHidden(title);
+  }
+
+  async expectsGiftIdeaToBeVisible(title: string): Promise<void> {
+    expect(
+      await this.session.isGiftIdeaVisible(title),
+      `Expected gift idea "${title}" to be visible to ${this.name}.`,
+    ).toBe(true);
+  }
+
+  async expectsGiftIdeaToBeHidden(title: string): Promise<void> {
+    await this.session.waitForGiftIdeaToBeHidden(title);
+  }
+
+  async viewsMyWishes(): Promise<void> {
+    await this.session.openMyWishes();
+  }
+
   async addsGiftIdeaFor(
     recipient: MemberDsl | string,
     idea: { title: string; description?: string; url?: string },

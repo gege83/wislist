@@ -1,5 +1,11 @@
 import React from "react";
-import { render, within, type BoundFunctions } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  within,
+  waitFor,
+  type BoundFunctions,
+} from "@testing-library/react";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import type { Firestore } from "firebase/firestore";
 import { doc, setDoc } from "firebase/firestore";
@@ -440,6 +446,78 @@ export class SubcutaneousDriver implements WishlistDriver {
             isClaimed: Boolean(claim),
             claimedByName: claimantName,
           };
+        });
+      },
+
+      selectFamilyMember: async (recipientName: string): Promise<void> => {
+        const familyButton = await currentSession.queries.findByRole("button", {
+          name: "Family",
+        });
+        fireEvent.click(familyButton);
+
+        const memberButton = await currentSession.queries.findByRole("button", {
+          name: new RegExp(`^${recipientName}\\b`),
+        });
+        fireEvent.click(memberButton);
+      },
+
+      setUnclaimedOnlyFilter: async (enabled: boolean): Promise<void> => {
+        const filter = await currentSession.queries.findByRole("checkbox", {
+          name: "Unclaimed only",
+        });
+        if (filter.matches(":checked") !== enabled) {
+          fireEvent.click(filter);
+        }
+      },
+
+      isUnclaimedOnlyFilterEnabled: async (): Promise<boolean> => {
+        const filter = await currentSession.queries.findByRole("checkbox", {
+          name: "Unclaimed only",
+        });
+        return filter.matches(":checked");
+      },
+
+      hasUnclaimedOnlyFilter: async (): Promise<boolean> =>
+        currentSession.queries.queryByRole("checkbox", {
+          name: "Unclaimed only",
+        }) !== null,
+
+      isWishVisible: async (title: string): Promise<boolean> =>
+        await currentSession.queries
+          .findByText(title, { exact: true })
+          .then(() => true)
+          .catch(() => false),
+
+      waitForWishToBeHidden: async (title: string): Promise<void> => {
+        await waitFor(() => {
+          if (currentSession.queries.queryByText(title, { exact: true })) {
+            throw new Error(`Wish "${title}" remains visible.`);
+          }
+        });
+      },
+
+      isGiftIdeaVisible: async (title: string): Promise<boolean> =>
+        await currentSession.queries
+          .findByText(title, { exact: true })
+          .then(() => true)
+          .catch(() => false),
+
+      waitForGiftIdeaToBeHidden: async (title: string): Promise<void> => {
+        await waitFor(() => {
+          if (currentSession.queries.queryByText(title, { exact: true })) {
+            throw new Error(`Gift idea "${title}" remains visible.`);
+          }
+        });
+      },
+
+      openMyWishes: async (): Promise<void> => {
+        const myWishesButton = await currentSession.queries.findByRole(
+          "button",
+          { name: "My wishes" },
+        );
+        fireEvent.click(myWishesButton);
+        await currentSession.queries.findByRole("heading", {
+          name: "My wishes",
         });
       },
     };

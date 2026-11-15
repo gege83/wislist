@@ -66,6 +66,10 @@ export class InMemorySimulatedDriver implements WishlistDriver {
   }
 
   async sessionFor(memberName: string, familyName: string): Promise<MemberSessionDriver> {
+    let selectedRecipientName = memberName;
+    let viewingMyWishes = false;
+    let unclaimedOnly = true;
+
     return {
       memberName,
 
@@ -152,6 +156,89 @@ export class InMemorySimulatedDriver implements WishlistDriver {
             isClaimed: Boolean(g.claimedBy),
             claimedByName: g.claimedBy,
           }));
+      },
+
+      selectFamilyMember: async (recipientName: string): Promise<void> => {
+        selectedRecipientName = recipientName;
+        viewingMyWishes = false;
+        unclaimedOnly = true;
+      },
+
+      setUnclaimedOnlyFilter: async (enabled: boolean): Promise<void> => {
+        if (!viewingMyWishes && selectedRecipientName !== memberName) {
+          unclaimedOnly = enabled;
+        }
+      },
+
+      isUnclaimedOnlyFilterEnabled: async (): Promise<boolean> =>
+        !viewingMyWishes &&
+        selectedRecipientName !== memberName &&
+        unclaimedOnly,
+
+      hasUnclaimedOnlyFilter: async (): Promise<boolean> =>
+        !viewingMyWishes && selectedRecipientName !== memberName,
+
+      isWishVisible: async (title: string): Promise<boolean> => {
+        const recipientName = viewingMyWishes
+          ? memberName
+          : selectedRecipientName;
+        const wish = this.wishes.find(
+          (item) =>
+            item.familyName === familyName &&
+            item.recipientName === recipientName &&
+            item.title === title,
+        );
+        if (!wish) return false;
+        const filterApplies =
+          !viewingMyWishes && recipientName !== memberName && unclaimedOnly;
+        return !filterApplies || !wish.claimedBy;
+      },
+
+      waitForWishToBeHidden: async (title: string): Promise<void> => {
+        const recipientName = viewingMyWishes
+          ? memberName
+          : selectedRecipientName;
+        const wish = this.wishes.find(
+          (item) =>
+            item.familyName === familyName &&
+            item.recipientName === recipientName &&
+            item.title === title,
+        );
+        const filterApplies =
+          !viewingMyWishes && recipientName !== memberName && unclaimedOnly;
+        if (wish && (!filterApplies || !wish.claimedBy)) {
+          throw new Error(`Wish "${title}" remains visible.`);
+        }
+      },
+
+      isGiftIdeaVisible: async (title: string): Promise<boolean> => {
+        if (viewingMyWishes || selectedRecipientName === memberName) {
+          return false;
+        }
+        const idea = this.giftIdeas.find(
+          (item) =>
+            item.familyName === familyName &&
+            item.recipientName === selectedRecipientName &&
+            item.title === title,
+        );
+        return Boolean(idea && (!unclaimedOnly || !idea.claimedBy));
+      },
+
+      waitForGiftIdeaToBeHidden: async (title: string): Promise<void> => {
+        if (viewingMyWishes || selectedRecipientName === memberName) return;
+        const idea = this.giftIdeas.find(
+          (item) =>
+            item.familyName === familyName &&
+            item.recipientName === selectedRecipientName &&
+            item.title === title,
+        );
+        if (idea && (!unclaimedOnly || !idea.claimedBy)) {
+          throw new Error(`Gift idea "${title}" remains visible.`);
+        }
+      },
+
+      openMyWishes: async (): Promise<void> => {
+        viewingMyWishes = true;
       },
     };
   }

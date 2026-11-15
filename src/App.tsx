@@ -129,6 +129,7 @@ export function App() {
   // ── Selected member for wish / gift-idea panel ───────────────────────────
   // ── My own wishes (for "My wishes" nav tab) ──────────────────────────────
   const [myWishes, setMyWishes] = useState<Wish[]>([]);
+  const [unclaimedOnly, setUnclaimedOnly] = useState(true);
 
   // ── Modals ───────────────────────────────────────────────────────────────
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -181,6 +182,10 @@ export function App() {
   const familyId = family?.id;
   const userId = user?.uid;
   const wishPanelLoading = Boolean(selectedMember && dataLoading);
+
+  useEffect(() => {
+    setUnclaimedOnly(true);
+  }, [currentView, familyId, selectedMember?.id]);
 
   // ── Real-time my own wishes subscription ─────────────────────────────────
   useEffect(() => {
@@ -250,6 +255,16 @@ export function App() {
   const currentUserMember = members.find((m) => m.userId === user?.uid);
   const isAdmin = currentUserMember?.admin === true;
   const otherMembers = members.filter((m) => m.userId !== user?.uid);
+  const canFilterSelectedMember =
+    selectedMember !== null && selectedMember.id !== user?.uid;
+  const visibleWishes =
+    canFilterSelectedMember && unclaimedOnly
+      ? memberWishes.filter((wish) => !claims[`wish_${wish.id}`])
+      : memberWishes;
+  const visibleGiftIdeas =
+    canFilterSelectedMember && unclaimedOnly
+      ? memberGiftIdeas.filter((idea) => !claims[`giftIdea_${idea.id}`])
+      : memberGiftIdeas;
 
   const isGuardianOfSelected =
     selectedMember?.kind === "managedChild" &&
@@ -953,7 +968,13 @@ export function App() {
                 <h1>{t("app.christmasWishes")}</h1>
               </div>
               <div
-                style={{ display: "flex", alignItems: "center", gap: "10px" }}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  flexWrap: "wrap",
+                  justifyContent: "flex-end",
+                }}
               >
                 {isAdmin && (
                   <button
@@ -971,6 +992,18 @@ export function App() {
                     />
                     {t("app.settings")}
                   </button>
+                )}
+                {canFilterSelectedMember && (
+                  <label className="unclaimed-filter">
+                    <input
+                      type="checkbox"
+                      checked={unclaimedOnly}
+                      onChange={(event) =>
+                        setUnclaimedOnly(event.currentTarget.checked)
+                      }
+                    />
+                    <span>{t("app.unclaimedOnly")}</span>
+                  </label>
                 )}
                 <div className="privacy-pill">
                   <LockKeyhole aria-hidden="true" />
@@ -1191,9 +1224,13 @@ export function App() {
                       <p className="empty-members-hint">
                         {t("common.noWishes")}
                       </p>
+                    ) : visibleWishes.length === 0 ? (
+                      <p className="empty-members-hint">
+                        {t("app.noUnclaimedWishes")}
+                      </p>
                     ) : (
                       <div className="wish-list">
-                        {memberWishes.map((wish) => {
+                        {visibleWishes.map((wish) => {
                           const claimKey = `wish_${wish.id}`;
                           const isClaimed = !!claims[claimKey];
                           const isMe =
@@ -1383,9 +1420,13 @@ export function App() {
                       <p className="empty-members-hint">
                         {t("app.noHiddenIdeas")}
                       </p>
+                    ) : visibleGiftIdeas.length === 0 ? (
+                      <p className="empty-members-hint">
+                        {t("app.noUnclaimedGiftIdeas")}
+                      </p>
                     ) : (
                       <div className="wish-list">
-                        {memberGiftIdeas.map((idea) => {
+                        {visibleGiftIdeas.map((idea) => {
                           const claimKey = `giftIdea_${idea.id}`;
                           const isClaimed = !!claims[claimKey];
                           const isMe =

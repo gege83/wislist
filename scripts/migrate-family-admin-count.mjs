@@ -1,7 +1,7 @@
 import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
 import { pathToFileURL } from "node:url";
-import { console } from "node:console";
+import console from "node:console";
 import process from "node:process";
 
 export async function migrateFamilyAdminCounts(firestore) {

@@ -170,8 +170,9 @@ export async function createInvite(
   email: string,
   currentUser: User,
   familyName?: string,
+  firestoreInstance: Firestore = db,
 ): Promise<Invite> {
-  const inviteRef = doc(collection(db, "invites"));
+  const inviteRef = doc(collection(firestoreInstance, "invites"));
   const normalizedEmail = normalizeEmail(email);
   const now = new Date();
   const expiresAt = new Date(
@@ -201,10 +202,11 @@ export async function createInvite(
 
 export async function getPendingInvitesForEmail(
   email: string,
+  firestoreInstance: Firestore = db,
 ): Promise<Invite[]> {
   const normalized = normalizeEmail(email);
   const q = query(
-    collection(db, "invites"),
+    collection(firestoreInstance, "invites"),
     where("normalizedEmail", "==", normalized),
   );
 
@@ -231,8 +233,14 @@ export async function getPendingInvitesForEmail(
  * Retrieve all invites created by a specific user.
  * Returns all invites regardless of status.
  */
-export async function getSentInvitesForUser(userId: string): Promise<Invite[]> {
-  const q = query(collection(db, "invites"), where("createdBy", "==", userId));
+export async function getSentInvitesForUser(
+  userId: string,
+  firestoreInstance: Firestore = db,
+): Promise<Invite[]> {
+  const q = query(
+    collection(firestoreInstance, "invites"),
+    where("createdBy", "==", userId),
+  );
   const snaps = await getDocs(q);
   const invites: Invite[] = [];
   snaps.forEach((d) => {
@@ -245,8 +253,9 @@ export async function getSentInvitesForUser(userId: string): Promise<Invite[]> {
 export async function rejectInvite(
   inviteId: string,
   user: User,
+  firestoreInstance: Firestore = db,
 ): Promise<void> {
-  const inviteRef = doc(db, "invites", inviteId);
+  const inviteRef = doc(firestoreInstance, "invites", inviteId);
   const inviteSnap = await getDoc(inviteRef);
 
   if (!inviteSnap.exists()) {
@@ -353,15 +362,20 @@ export async function acceptInvite(
 export async function softDeleteFamily(
   familyId: string,
   currentUser: User,
+  firestoreInstance: Firestore = db,
 ): Promise<void> {
   // Ensure user is admin
-  const memberRef = doc(db, `families/${familyId}/members`, currentUser.uid);
+  const memberRef = doc(
+    firestoreInstance,
+    `families/${familyId}/members`,
+    currentUser.uid,
+  );
   const memberSnap = await getDoc(memberRef);
   if (!memberSnap.exists() || !memberSnap.data()?.admin) {
     throw new Error("Only an admin can delete the family.");
   }
 
-  const familyRef = doc(db, "families", familyId);
+  const familyRef = doc(firestoreInstance, "families", familyId);
   await updateDoc(familyRef, {
     deletedAt: new Date().toISOString(),
   });

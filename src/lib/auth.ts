@@ -7,7 +7,13 @@ import {
   updateProfile as updateFirebaseProfile,
   User,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  type Firestore,
+} from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { UserProfile } from "../types";
 
@@ -17,8 +23,11 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export async function syncUserProfile(user: User): Promise<UserProfile> {
-  const userRef = doc(db, "users", user.uid);
+export async function syncUserProfile(
+  user: User,
+  firestoreInstance: Firestore = db,
+): Promise<UserProfile> {
+  const userRef = doc(firestoreInstance, "users", user.uid);
   const snap = await getDoc(userRef);
 
   if (snap.exists()) {
@@ -45,7 +54,7 @@ export async function signInWithGoogle(): Promise<UserProfile> {
 
 export async function signInWithEmail(
   email: string,
-  pass: string
+  pass: string,
 ): Promise<UserProfile> {
   const credential = await signInWithEmailAndPassword(auth, email, pass);
   return await syncUserProfile(credential.user);
@@ -54,7 +63,7 @@ export async function signInWithEmail(
 export async function signUpWithEmail(
   email: string,
   pass: string,
-  displayName?: string
+  displayName?: string,
 ): Promise<UserProfile> {
   const credential = await createUserWithEmailAndPassword(auth, email, pass);
   if (displayName) {
@@ -69,8 +78,9 @@ export async function signOutUser(): Promise<void> {
 
 export async function updateUserProfile(
   userId: string,
-  updates: Partial<UserProfile>
+  updates: Partial<UserProfile>,
+  firestoreInstance: Firestore = db,
 ): Promise<void> {
-  const userRef = doc(db, "users", userId);
+  const userRef = doc(firestoreInstance, "users", userId);
   await updateDoc(userRef, updates);
 }

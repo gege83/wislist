@@ -10,6 +10,7 @@ import {
 } from "../lib/families";
 import { Family, FamilyMember } from "../types";
 import { localizeError } from "../lib/localizeError";
+import { useFirestore } from "../context/firebaseContext";
 
 interface FamilySettingsModalProps {
   currentUser: User;
@@ -29,6 +30,7 @@ export function FamilySettingsModal({
   onFamilyDeleted,
 }: FamilySettingsModalProps) {
   const { t } = useTranslation();
+  const db = useFirestore();
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deletingFamily, setDeletingFamily] = useState(false);
@@ -41,7 +43,13 @@ export function FamilySettingsModal({
     setError(null);
     setBusyMemberId(member.id);
     try {
-      await toggleAdminRole(family.id, member.id, !member.admin, currentUser);
+      await toggleAdminRole(
+        family.id,
+        member.id,
+        !member.admin,
+        currentUser,
+        db,
+      );
       onMembersUpdated();
     } catch (err) {
       setError(localizeError(err, t));
@@ -61,7 +69,7 @@ export function FamilySettingsModal({
     setError(null);
     setBusyMemberId(member.id);
     try {
-      await removeFamilyMember(family.id, member.id, currentUser);
+      await removeFamilyMember(family.id, member.id, currentUser, db);
       onMembersUpdated();
     } catch (err) {
       setError(localizeError(err, t));
@@ -94,6 +102,7 @@ export function FamilySettingsModal({
         child.id,
         newGuardians,
         currentUser,
+        db,
       );
       onMembersUpdated();
     } catch (err) {
@@ -111,7 +120,7 @@ export function FamilySettingsModal({
     setError(null);
     setDeletingFamily(true);
     try {
-      await softDeleteFamily(family.id, currentUser);
+      await softDeleteFamily(family.id, currentUser, db);
       onFamilyDeleted();
     } catch (err) {
       setError(localizeError(err, t));

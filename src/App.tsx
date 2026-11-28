@@ -210,27 +210,27 @@ export function App() {
     if (!email) return;
     setLoadingInvites(true);
     try {
-      const invs = await getPendingInvitesForEmail(email);
+      const invs = await getPendingInvitesForEmail(email, db);
       setPendingInvites(invs);
     } catch (err) {
       console.error("Failed to load pending invites:", err);
     } finally {
       setLoadingInvites(false);
     }
-  }, [profile?.email, user?.email]);
+  }, [profile?.email, user?.email, db]);
 
   const loadSentInvites = useCallback(async () => {
     if (!user) return;
     setLoadingInvites(true);
     try {
-      const invs = await getSentInvitesForUser(user.uid);
+      const invs = await getSentInvitesForUser(user.uid, db);
       setSentInvites(invs);
     } catch (err) {
       console.error("Failed to load sent invites:", err);
     } finally {
       setLoadingInvites(false);
     }
-  }, [user]);
+  }, [user, db]);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -289,9 +289,10 @@ export function App() {
     setInviting(true);
     setInviteError(null);
     try {
-      await createInvite(family.id, inviteEmail.trim(), user, family.name);
+      await createInvite(family.id, inviteEmail.trim(), user, family.name, db);
       setInviteSuccess(true);
       setInviteEmail("");
+      void loadSentInvites();
     } catch (err) {
       setInviteError(err instanceof Error ? err.message : "unknown");
     } finally {
@@ -312,7 +313,7 @@ export function App() {
       lastSelectedFamilyId: null,
     };
     const joinedFamilyId = await acceptInviteAndRefresh(
-      () => acceptInvite(inv.id, user, resolvedProfile),
+      () => acceptInvite(inv.id, user, resolvedProfile, db),
       () => refreshInviteLists(loadPendingInvites, loadSentInvites),
     );
     try {
@@ -326,7 +327,7 @@ export function App() {
 
   const handleRejectInvite = async (inv: Invite) => {
     if (!user) return;
-    await rejectInvite(inv.id, user);
+    await rejectInvite(inv.id, user, db);
     await loadPendingInvites();
   };
 
@@ -340,6 +341,8 @@ export function App() {
         family.id,
         childName.trim(),
         user,
+        undefined,
+        db,
       );
       addMember(child);
       setChildName("");

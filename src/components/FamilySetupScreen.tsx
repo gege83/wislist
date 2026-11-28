@@ -43,29 +43,35 @@ export function FamilySetupScreen({
   const [localError, setLocalError] = useState<string | null>(null);
   const displayError = localError || externalError;
 
-  const lookupInvites = useCallback(async (emailToLookup: string) => {
-    if (!emailToLookup.trim()) return;
-    setLocalError(null);
-    setLoadingInvites(true);
-    try {
-      const invites = await getPendingInvitesForEmail(emailToLookup.trim());
-      setPendingInvites(invites);
-      if (invites.length > 0) {
-        setTab("invite");
+  const lookupInvites = useCallback(
+    async (emailToLookup: string) => {
+      if (!emailToLookup.trim()) return;
+      setLocalError(null);
+      setLoadingInvites(true);
+      try {
+        const invites = await getPendingInvitesForEmail(
+          emailToLookup.trim(),
+          db,
+        );
+        setPendingInvites(invites);
+        if (invites.length > 0) {
+          setTab("invite");
+        }
+      } catch (err) {
+        setLocalError(err instanceof Error ? err.message : "unknown");
+      } finally {
+        setLoadingInvites(false);
       }
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "unknown");
-    } finally {
-      setLoadingInvites(false);
-    }
-  }, []);
+    },
+    [db],
+  );
 
   // Auto-check on mount for signed-in user
   useEffect(() => {
     let ignore = false;
     const targetEmail = profile?.email || user?.email;
     if (targetEmail) {
-      getPendingInvitesForEmail(targetEmail.trim())
+      getPendingInvitesForEmail(targetEmail.trim(), db)
         .then((invites) => {
           if (!ignore) {
             setPendingInvites(invites);
@@ -81,7 +87,7 @@ export function FamilySetupScreen({
     return () => {
       ignore = true;
     };
-  }, [profile?.email, user?.email]);
+  }, [profile?.email, user?.email, db]);
 
   /** Build a minimal UserProfile from the Firebase User when Firestore profile hasn't loaded yet. */
   const resolveProfile = (): UserProfile => {
@@ -136,7 +142,7 @@ export function FamilySetupScreen({
     setAcceptingId(invite.id);
     try {
       const resolvedProfile = resolveProfile();
-      const familyId = await acceptInvite(invite.id, user, resolvedProfile);
+      const familyId = await acceptInvite(invite.id, user, resolvedProfile, db);
       try {
         await refreshProfile();
       } catch {
@@ -155,7 +161,7 @@ export function FamilySetupScreen({
     setLocalError(null);
     setRejectingId(invite.id);
     try {
-      await rejectInvite(invite.id, user);
+      await rejectInvite(invite.id, user, db);
       setConfirmRejectId(null);
       setPendingInvites((prev) =>
         prev ? prev.filter((i) => i.id !== invite.id) : null,

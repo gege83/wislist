@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] An Admin can promote or demote an adult Family Member and the changed role is reflected in the Family.
-- [ ] An Admin can remove another Family Member, and an adult can remove themselves when the Family retains an Admin.
-- [ ] Removing or demoting the last Admin is rejected with understandable feedback.
-- [ ] An Admin can soft-delete a Family and it is no longer shown as active.
-- [ ] Scenarios assert user-observable outcomes; keep direct authorization edge cases in the existing Firestore rules suite.
+- [x] An Admin can promote or demote an adult Family Member and the changed role is reflected in the Family.
+- [x] An Admin can remove another Family Member, and an adult can remove themselves when the Family retains an Admin.
+- [x] Removing or demoting the last Admin is rejected with understandable feedback.
+- [x] An Admin can soft-delete a Family and it is no longer shown as active.
+- [x] Scenarios assert user-observable outcomes; keep direct authorization edge cases in the existing Firestore rules suite.

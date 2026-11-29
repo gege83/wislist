@@ -5,6 +5,7 @@ import {
   render,
   waitFor,
   within,
+  queries,
   type BoundFunctions,
 } from "@testing-library/react";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
@@ -41,7 +42,7 @@ interface SessionState {
   user: User;
   profile: UserProfile;
   unmount: () => void;
-  queries: BoundFunctions<typeof import("@testing-library/react")>;
+  queries: BoundFunctions<typeof queries>;
 }
 
 export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver {
@@ -175,7 +176,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
     const rendered = render(
       React.createElement(
         FirebaseProvider,
-        { db },
+        { db, children: null },
         React.createElement(
           AuthContext.Provider,
           { value: authValue },
@@ -376,7 +377,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
         );
       }
 
-      const acceptBtn = within(targetItem).getByRole("button", {
+      const acceptBtn = within(targetItem as HTMLElement).getByRole("button", {
         name: "Accept",
       });
       fireEvent.click(acceptBtn);
@@ -404,7 +405,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
       );
     }
 
-    const acceptBtn = within(targetItem).getByRole("button", {
+    const acceptBtn = within(targetItem as HTMLElement).getByRole("button", {
       name: "Accept & join",
     });
     fireEvent.click(acceptBtn);
@@ -450,15 +451,18 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
         );
       }
 
-      const declineBtn = within(targetItem).getByRole("button", {
+      const declineBtn = within(targetItem as HTMLElement).getByRole("button", {
         name: "Decline",
       });
       fireEvent.click(declineBtn);
 
       await waitFor(() => {
-        const confirmBtn = within(targetItem).getByRole("button", {
-          name: "Yes, decline",
-        });
+        const confirmBtn = within(targetItem as HTMLElement).getByRole(
+          "button",
+          {
+            name: "Yes, decline",
+          },
+        );
         fireEvent.click(confirmBtn);
       });
 
@@ -490,14 +494,14 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
       );
     }
 
-    const declineBtn = within(targetItem).getByRole("button", {
+    const declineBtn = within(targetItem as HTMLElement).getByRole("button", {
       name: "Decline",
     });
     fireEvent.click(declineBtn);
 
     // Confirm decline
     await waitFor(() => {
-      const confirmBtn = within(targetItem).getByRole("button", {
+      const confirmBtn = within(targetItem as HTMLElement).getByRole("button", {
         name: "Yes, decline",
       });
       fireEvent.click(confirmBtn);

@@ -4,6 +4,7 @@ import {
   render,
   within,
   waitFor,
+  queries,
   type BoundFunctions,
 } from "@testing-library/react";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
@@ -44,9 +45,7 @@ import { createSessionContainer } from "../harness/acceptanceHarness";
 
 export class SubcutaneousSession {
   public readonly container: HTMLDivElement;
-  public readonly queries: BoundFunctions<
-    typeof import("@testing-library/react")
-  >;
+  public readonly queries: BoundFunctions<typeof queries>;
   public readonly db: Firestore;
   public readonly user: User;
   public readonly profile: UserProfile;
@@ -94,7 +93,7 @@ export class SubcutaneousSession {
     const rendered = render(
       React.createElement(
         FirebaseProvider,
-        { db: this.db },
+        { db: this.db, children: null },
         React.createElement(
           AuthContext.Provider,
           { value: authValue },

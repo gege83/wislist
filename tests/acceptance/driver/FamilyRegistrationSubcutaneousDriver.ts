@@ -71,7 +71,7 @@ export class FamilyRegistrationSubcutaneousDriver implements FamilyRegistrationD
     const rendered = render(
       React.createElement(
         FirebaseProvider,
-        { db: this.db },
+        { db: this.db, children: null },
         React.createElement(
           AuthContext.Provider,
           { value: authValue },

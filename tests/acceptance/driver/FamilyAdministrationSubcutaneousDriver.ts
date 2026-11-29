@@ -211,7 +211,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     const rendered = render(
       React.createElement(
         FirebaseProvider,
-        { db },
+        { db, children: null },
         React.createElement(
           AuthContext.Provider,
           { value: authValue },

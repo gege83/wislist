@@ -24,6 +24,7 @@ import {
   cleanupSessionContainers,
   createSessionContainer,
 } from "../harness/acceptanceHarness";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 import type {
   FamilyActiveObservation,
   FamilyAdministrationDriver,
@@ -178,9 +179,9 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     }
 
     const container = createSessionContainer(name);
-    const db = this.testEnv
-      .authenticatedContext(record.uid, { email: record.email })
-      .firestore() as unknown as Firestore;
+    const db = createModularFirestoreAdapter(this.testEnv, record.uid, {
+      email: record.email,
+    });
 
     const user = {
       uid: record.uid,

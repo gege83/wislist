@@ -10,6 +10,10 @@ import { resolve } from "node:path";
 import { acceptInvite } from "../../src/lib/families";
 import { normalizeEmail } from "../../src/lib/auth";
 import { UserProfile } from "../../src/types";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../helpers/firestore";
 
 let testEnv: RulesTestEnvironment;
 
@@ -116,12 +120,12 @@ async function seedFamilyAndInvite(
 }
 
 async function readAdminDocument(path: string) {
-  let result: Record<string, unknown> | null = null;
+  const result: { value: Record<string, unknown> | null } = { value: null };
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const snapshot = await getDoc(doc(context.firestore(), path));
-    result = snapshot.exists() ? snapshot.data() : null;
+    result.value = snapshot.exists() ? snapshot.data() : null;
   });
-  return result;
+  return result.value;
 }
 
 beforeAll(async () => {
@@ -139,6 +143,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (testEnv) {
+    await cleanupModularFirestoreAdapters(testEnv);
     await testEnv.cleanup();
   }
 });
@@ -151,12 +156,16 @@ describe("acceptInvite", () => {
   it("accepts an active Invite and atomically updates membership and profile", async () => {
     await seedFamilyAndInvite();
     const user = makeUser();
-    const firestore = testEnv
-      .authenticatedContext(recipientId, { email: recipientEmail })
-      .firestore();
 
     await expect(
-      acceptInvite(inviteId, user, makeProfile(), firestore),
+      acceptInvite(
+        inviteId,
+        user,
+        makeProfile(),
+        createModularFirestoreAdapter(testEnv, recipientId, {
+          email: recipientEmail,
+        }),
+      ),
     ).resolves.toBe("fam1");
 
     const invite = await readAdminDocument(`invites/${inviteId}`);
@@ -178,12 +187,15 @@ describe("acceptInvite", () => {
   });
 
   it("rejects a missing Invite without creating membership", async () => {
-    const firestore = testEnv
-      .authenticatedContext(recipientId, { email: recipientEmail })
-      .firestore();
-
     await expect(
-      acceptInvite(inviteId, makeUser(), makeProfile(), firestore),
+      acceptInvite(
+        inviteId,
+        makeUser(),
+        makeProfile(),
+        createModularFirestoreAdapter(testEnv, recipientId, {
+          email: recipientEmail,
+        }),
+      ),
     ).rejects.toThrow("Invite not found");
 
     const member = await readAdminDocument(
@@ -194,16 +206,15 @@ describe("acceptInvite", () => {
 
   it("rejects an email mismatch without changing the Invite", async () => {
     await seedFamilyAndInvite();
-    const firestore = testEnv
-      .authenticatedContext(recipientId, { email: recipientEmail })
-      .firestore();
 
     await expect(
       acceptInvite(
         inviteId,
         { ...makeUser(), email: "other@example.com" } as User,
         makeProfile(),
-        firestore,
+        createModularFirestoreAdapter(testEnv, recipientId, {
+          email: recipientEmail,
+        }),
       ),
     ).rejects.toThrow("different email address");
 
@@ -220,12 +231,16 @@ describe("acceptInvite", () => {
     async ({ inviteOverrides, message }) => {
       await seedFamilyAndInvite({ inviteOverrides });
       const inviteBefore = await readAdminDocument(`invites/${inviteId}`);
-      const firestore = testEnv
-        .authenticatedContext(recipientId, { email: recipientEmail })
-        .firestore();
 
       await expect(
-        acceptInvite(inviteId, makeUser(), makeProfile(), firestore),
+        acceptInvite(
+          inviteId,
+          makeUser(),
+          makeProfile(),
+          createModularFirestoreAdapter(testEnv, recipientId, {
+            email: recipientEmail,
+          }),
+        ),
       ).rejects.toThrow(message);
 
       const inviteAfter = await readAdminDocument(`invites/${inviteId}`);
@@ -249,12 +264,16 @@ describe("acceptInvite", () => {
         createdBy: recipientId,
       },
     });
-    const firestore = testEnv
-      .authenticatedContext(recipientId, { email: recipientEmail })
-      .firestore();
 
     await expect(
-      acceptInvite(inviteId, makeUser(), makeProfile(), firestore),
+      acceptInvite(
+        inviteId,
+        makeUser(),
+        makeProfile(),
+        createModularFirestoreAdapter(testEnv, recipientId, {
+          email: recipientEmail,
+        }),
+      ),
     ).rejects.toThrow("already a member");
 
     const invite = await readAdminDocument(`invites/${inviteId}`);
@@ -268,12 +287,16 @@ describe("acceptInvite", () => {
 
   it("rolls back acceptance when the profile update cannot be committed", async () => {
     await seedFamilyAndInvite({ includeProfile: false });
-    const firestore = testEnv
-      .authenticatedContext(recipientId, { email: recipientEmail })
-      .firestore();
 
     await expect(
-      acceptInvite(inviteId, makeUser(), makeProfile(), firestore),
+      acceptInvite(
+        inviteId,
+        makeUser(),
+        makeProfile(),
+        createModularFirestoreAdapter(testEnv, recipientId, {
+          email: recipientEmail,
+        }),
+      ),
     ).rejects.toThrow();
 
     const invite = await readAdminDocument(`invites/${inviteId}`);
@@ -288,13 +311,24 @@ describe("acceptInvite", () => {
 
   it("allows only one concurrent acceptance of an Invite", async () => {
     await seedFamilyAndInvite();
-    const firestore = testEnv
-      .authenticatedContext(recipientId, { email: recipientEmail })
-      .firestore();
 
     const results = await Promise.allSettled([
-      acceptInvite(inviteId, makeUser(), makeProfile(), firestore),
-      acceptInvite(inviteId, makeUser(), makeProfile(), firestore),
+      acceptInvite(
+        inviteId,
+        makeUser(),
+        makeProfile(),
+        createModularFirestoreAdapter(testEnv, recipientId, {
+          email: recipientEmail,
+        }),
+      ),
+      acceptInvite(
+        inviteId,
+        makeUser(),
+        makeProfile(),
+        createModularFirestoreAdapter(testEnv, recipientId, {
+          email: recipientEmail,
+        }),
+      ),
     ]);
 
     expect(

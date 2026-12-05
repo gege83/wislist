@@ -8,15 +8,16 @@ import { getMyClaims } from "../../src/lib/claims";
 import { Wish, GiftIdea } from "../../src/types";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../helpers/firestore";
 
 let testEnv: RulesTestEnvironment;
 
 beforeAll(async () => {
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-  const rules = readFileSync(
-    resolve(process.cwd(), "firestore.rules"),
-    "utf8"
-  );
+  const rules = readFileSync(resolve(process.cwd(), "firestore.rules"), "utf8");
   testEnv = await initializeTestEnvironment({
     projectId: "christmas-wishlist-myclaims-test",
     firestore: {
@@ -28,6 +29,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (testEnv) {
+    await cleanupModularFirestoreAdapters(testEnv);
+  }
   if (testEnv) {
     await testEnv.cleanup();
   }
@@ -93,7 +97,10 @@ describe("My Claims Screen", () => {
     const bobDb = testEnv.authenticatedContext("bob").firestore();
 
     // Query claims for Bob
-    const claims = await getMyClaims("bob", bobDb);
+    const claims = await getMyClaims(
+      "bob",
+      createModularFirestoreAdapter(testEnv, "bob"),
+    );
     expect(claims).toHaveLength(2);
 
     const targetIds = claims.map((c) => c.targetId);
@@ -147,7 +154,10 @@ describe("My Claims Screen", () => {
 
     const bobDb = testEnv.authenticatedContext("bob").firestore();
 
-    const claims = await getMyClaims("bob", bobDb);
+    const claims = await getMyClaims(
+      "bob",
+      createModularFirestoreAdapter(testEnv, "bob"),
+    );
     expect(claims).toHaveLength(1);
     expect(claims[0].targetId).toBe("wish_deleted");
 

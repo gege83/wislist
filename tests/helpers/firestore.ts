@@ -1,10 +1,74 @@
 import {
   initializeTestEnvironment,
+  type RulesTestContext,
+  type TokenOptions,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc, type Firestore } from "firebase/firestore";
+import { deleteApp, initializeApp } from "firebase/app";
+import {
+  connectFirestoreEmulator,
+  doc,
+  getFirestore,
+  setDoc,
+  type Firestore,
+} from "firebase/firestore";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+
+type ModularFirestoreAdapter = {
+  app: ReturnType<typeof initializeApp>;
+  firestore: Firestore;
+};
+
+const adaptersByEnvironment = new WeakMap<
+  RulesTestEnvironment,
+  Map<string, ModularFirestoreAdapter>
+>();
+let nextAdapterId = 0;
+
+export function createModularFirestoreAdapter(
+  environment: RulesTestEnvironment,
+  userId: string,
+  tokenOptions: TokenOptions = {},
+): Firestore {
+  const emulator = environment.emulators.firestore;
+  if (!emulator) {
+    throw new Error("The Firestore emulator is not configured for this test.");
+  }
+
+  let adapters = adaptersByEnvironment.get(environment);
+  if (!adapters) {
+    adapters = new Map();
+    adaptersByEnvironment.set(environment, adapters);
+  }
+
+  const adapterKey = JSON.stringify([userId, tokenOptions]);
+  const existing = adapters.get(adapterKey);
+  if (existing) {
+    return existing.firestore;
+  }
+
+  const app = initializeApp(
+    { projectId: environment.projectId },
+    `rules-modular-adapter-${nextAdapterId++}`,
+  );
+  const firestore = getFirestore(app);
+  connectFirestoreEmulator(firestore, emulator.host, emulator.port, {
+    mockUserToken: { ...tokenOptions, sub: userId, user_id: userId },
+  });
+  adapters.set(adapterKey, { app, firestore });
+  return firestore;
+}
+
+export async function cleanupModularFirestoreAdapters(
+  environment: RulesTestEnvironment,
+): Promise<void> {
+  const adapters = adaptersByEnvironment.get(environment);
+  if (!adapters) return;
+
+  adaptersByEnvironment.delete(environment);
+  await Promise.all([...adapters.values()].map(({ app }) => deleteApp(app)));
+}
 
 export async function createFirestoreTestEnvironment(
   projectId: string,
@@ -29,7 +93,7 @@ export interface FamilyFixtureMember {
 }
 
 export async function seedFamilyFixture(
-  firestore: Firestore,
+  firestore: ReturnType<RulesTestContext["firestore"]>,
   familyId: string,
   members: FamilyFixtureMember[],
 ): Promise<void> {

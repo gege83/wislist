@@ -15,6 +15,7 @@ import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
 import { InviteLifecycleSubcutaneousDriver } from "./driver/InviteLifecycleSubcutaneousDriver";
 import { InviteLifecycleDsl } from "./prototype/InviteLifecycleDsl";
+import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Family Member Invite Lifecycle", () => {
   let testEnv: RulesTestEnvironment;
@@ -27,6 +28,7 @@ describe("Family Member Invite Lifecycle", () => {
 
   afterAll(async () => {
     await driver?.cleanup();
+    await cleanupModularFirestoreAdapters(testEnv);
     await testEnv?.cleanup();
   });
 

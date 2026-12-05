@@ -16,6 +16,10 @@ import { Family, FamilyMember, Invite } from "../../src/types";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { acceptInvite, createFamily } from "../../src/lib/families";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../helpers/firestore";
 
 let testEnv: RulesTestEnvironment;
 
@@ -34,6 +38,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (testEnv) {
+    await cleanupModularFirestoreAdapters(testEnv);
     await testEnv.cleanup();
   }
 });
@@ -68,7 +73,7 @@ describe("Families and Invites", () => {
         displayName: "Alice",
       } as import("firebase/auth").User,
       profile,
-      userDb,
+      createModularFirestoreAdapter(testEnv, userId, { email }),
     );
     const savedFamily = await getDoc(doc(userDb, "families", family.id));
     const admin = await getDoc(
@@ -230,7 +235,7 @@ describe("Families and Invites", () => {
         createdAt: new Date().toISOString(),
         lastSelectedFamilyId: null,
       },
-      bobDb,
+      createModularFirestoreAdapter(testEnv, bobId, { email: bobEmail }),
     );
     expect(joinedFamilyId).toBe("fam1");
 

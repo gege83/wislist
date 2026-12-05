@@ -10,6 +10,7 @@ import {
 } from "vitest";
 import {
   initializeTestEnvironment,
+  type RulesTestContext,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -31,9 +32,7 @@ const profile: UserProfile = {
 };
 
 async function seedFamily(
-  firestore: ReturnType<
-    RulesTestEnvironment["authenticatedContext"]
-  >["firestore"],
+  firestore: ReturnType<RulesTestContext["firestore"]>,
   familyId: string,
   memberIds: string[],
 ) {

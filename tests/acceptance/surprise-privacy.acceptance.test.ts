@@ -21,6 +21,7 @@ import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { WishlistAppDsl } from "./prototype/dsl";
 import { SubcutaneousDriver } from "./driver/SubcutaneousDriver";
 import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
+import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Surprise Privacy & Gift Coordination", () => {
   let testEnv: RulesTestEnvironment;
@@ -36,6 +37,7 @@ describe("Surprise Privacy & Gift Coordination", () => {
       await driver.cleanup();
     }
     if (testEnv) {
+      await cleanupModularFirestoreAdapters(testEnv);
       await testEnv.cleanup();
     }
   });

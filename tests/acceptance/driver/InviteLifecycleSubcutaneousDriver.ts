@@ -25,6 +25,7 @@ import {
   createSessionContainer,
   cleanupSessionContainers,
 } from "../harness/acceptanceHarness";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 import type {
   FamilyMembershipObservation,
   InviteLifecycleDriver,
@@ -143,9 +144,9 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
     }
 
     const container = createSessionContainer(name);
-    const db = this.testEnv
-      .authenticatedContext(uid, { email: email.trim() })
-      .firestore() as unknown as Firestore;
+    const db = createModularFirestoreAdapter(this.testEnv, uid, {
+      email: email.trim(),
+    });
 
     const user = {
       uid,

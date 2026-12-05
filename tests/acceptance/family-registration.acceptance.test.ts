@@ -4,6 +4,7 @@ import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
 import { FamilyRegistrationSubcutaneousDriver } from "./driver/FamilyRegistrationSubcutaneousDriver";
 import { FamilyRegistrationDsl } from "./prototype/FamilyRegistrationDsl";
+import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Family Registration", () => {
   let testEnv: RulesTestEnvironment;
@@ -15,6 +16,7 @@ describe("Family Registration", () => {
   });
   afterAll(async () => {
     driver?.cleanup();
+    await cleanupModularFirestoreAdapters(testEnv);
     await testEnv?.cleanup();
   });
   beforeEach(async () => {

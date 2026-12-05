@@ -3,22 +3,26 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc, type Firestore } from "firebase/firestore";
+import { doc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { subscribeWishesForRecipient } from "../../src/lib/wishes";
 import { subscribeGiftIdeasForRecipient } from "../../src/lib/giftIdeas";
-import { subscribeClaimsForRecipient, subscribeMyClaims } from "../../src/lib/claims";
+import {
+  subscribeClaimsForRecipient,
+  subscribeMyClaims,
+} from "../../src/lib/claims";
 import { Wish, GiftIdea, Claim } from "../../src/types";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../helpers/firestore";
 
 let testEnv: RulesTestEnvironment;
 
 beforeAll(async () => {
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-  const rules = readFileSync(
-    resolve(process.cwd(), "firestore.rules"),
-    "utf8"
-  );
+  const rules = readFileSync(resolve(process.cwd(), "firestore.rules"), "utf8");
   testEnv = await initializeTestEnvironment({
     projectId: "christmas-wishlist-realtime-test",
     firestore: {
@@ -31,6 +35,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (testEnv) {
+    await cleanupModularFirestoreAdapters(testEnv);
     await testEnv.cleanup();
   }
 });
@@ -45,12 +50,20 @@ describe("Real-time Synchronization", () => {
   it("immediately pushes added, updated, and deleted wishes to subscribers", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
-      await setDoc(doc(db, "families/fam1"), { name: "Smiths", createdBy: "alice" });
-      await setDoc(doc(db, "families/fam1/members/alice"), { kind: "adult", userId: "alice" });
-      await setDoc(doc(db, "families/fam1/members/bob"), { kind: "adult", userId: "bob" });
+      await setDoc(doc(db, "families/fam1"), {
+        name: "Smiths",
+        createdBy: "alice",
+      });
+      await setDoc(doc(db, "families/fam1/members/alice"), {
+        kind: "adult",
+        userId: "alice",
+      });
+      await setDoc(doc(db, "families/fam1/members/bob"), {
+        kind: "adult",
+        userId: "bob",
+      });
     });
 
-    const bobDb = testEnv.authenticatedContext("bob").firestore();
     const aliceDb = testEnv.authenticatedContext("alice").firestore();
 
     const receivedWishes: Wish[][] = [];
@@ -61,7 +74,7 @@ describe("Real-time Synchronization", () => {
         receivedWishes.push(wishes);
       },
       undefined,
-      bobDb as unknown as Firestore
+      createModularFirestoreAdapter(testEnv, "bob"),
     );
 
     // Initial snapshot should be empty
@@ -89,10 +102,12 @@ describe("Real-time Synchronization", () => {
       title: "Handmade Wool Socks",
     });
 
-    await expect.poll(() => {
-      const current = receivedWishes[receivedWishes.length - 1];
-      return current[0]?.title;
-    }).toBe("Handmade Wool Socks");
+    await expect
+      .poll(() => {
+        const current = receivedWishes[receivedWishes.length - 1];
+        return current[0]?.title;
+      })
+      .toBe("Handmade Wool Socks");
 
     // Alice soft-deletes the wish
     await updateDoc(doc(aliceDb, "wishes/wish1"), {
@@ -100,10 +115,12 @@ describe("Real-time Synchronization", () => {
       deletedAt: new Date().toISOString(),
     });
 
-    await expect.poll(() => {
-      const current = receivedWishes[receivedWishes.length - 1];
-      return current.length;
-    }).toBe(0);
+    await expect
+      .poll(() => {
+        const current = receivedWishes[receivedWishes.length - 1];
+        return current.length;
+      })
+      .toBe(0);
 
     unsub();
   });
@@ -111,15 +128,25 @@ describe("Real-time Synchronization", () => {
   it("immediately notifies subscribers of gift ideas while preserving surprise privacy", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
-      await setDoc(doc(db, "families/fam1"), { name: "Smiths", createdBy: "alice" });
-      await setDoc(doc(db, "families/fam1/members/alice"), { kind: "adult", userId: "alice" });
-      await setDoc(doc(db, "families/fam1/members/bob"), { kind: "adult", userId: "bob" });
-      await setDoc(doc(db, "families/fam1/members/charlie"), { kind: "adult", userId: "charlie" });
+      await setDoc(doc(db, "families/fam1"), {
+        name: "Smiths",
+        createdBy: "alice",
+      });
+      await setDoc(doc(db, "families/fam1/members/alice"), {
+        kind: "adult",
+        userId: "alice",
+      });
+      await setDoc(doc(db, "families/fam1/members/bob"), {
+        kind: "adult",
+        userId: "bob",
+      });
+      await setDoc(doc(db, "families/fam1/members/charlie"), {
+        kind: "adult",
+        userId: "charlie",
+      });
     });
 
     const bobDb = testEnv.authenticatedContext("bob").firestore();
-    const charlieDb = testEnv.authenticatedContext("charlie").firestore();
-    const aliceDb = testEnv.authenticatedContext("alice").firestore();
 
     // Alice (the recipient) must never receive secret gift ideas about herself
     const aliceReceived: GiftIdea[][] = [];
@@ -131,7 +158,7 @@ describe("Real-time Synchronization", () => {
         aliceReceived.push(ideas);
       },
       undefined,
-      aliceDb as unknown as Firestore
+      createModularFirestoreAdapter(testEnv, "alice"),
     );
     expect(aliceReceived).toEqual([[]]);
     aliceUnsub();
@@ -146,7 +173,7 @@ describe("Real-time Synchronization", () => {
         charlieReceived.push(ideas);
       },
       undefined,
-      charlieDb as unknown as Firestore
+      createModularFirestoreAdapter(testEnv, "charlie"),
     );
 
     await expect.poll(() => charlieReceived.length).toBeGreaterThanOrEqual(1);
@@ -161,19 +188,23 @@ describe("Real-time Synchronization", () => {
       createdAt: new Date().toISOString(),
     });
 
-    await expect.poll(() => {
-      const current = charlieReceived[charlieReceived.length - 1];
-      return current.length;
-    }).toBe(1);
+    await expect
+      .poll(() => {
+        const current = charlieReceived[charlieReceived.length - 1];
+        return current.length;
+      })
+      .toBe(1);
     expect(charlieReceived[charlieReceived.length - 1][0].title).toBe("Scarf");
 
     // Bob deletes the gift idea
     await deleteDoc(doc(bobDb, "giftIdeas/idea1"));
 
-    await expect.poll(() => {
-      const current = charlieReceived[charlieReceived.length - 1];
-      return current.length;
-    }).toBe(0);
+    await expect
+      .poll(() => {
+        const current = charlieReceived[charlieReceived.length - 1];
+        return current.length;
+      })
+      .toBe(0);
 
     charlieUnsub();
   });
@@ -181,10 +212,22 @@ describe("Real-time Synchronization", () => {
   it("immediately updates claim status across screens and enforces surprise privacy", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
-      await setDoc(doc(db, "families/fam1"), { name: "Smiths", createdBy: "alice" });
-      await setDoc(doc(db, "families/fam1/members/alice"), { kind: "adult", userId: "alice" });
-      await setDoc(doc(db, "families/fam1/members/bob"), { kind: "adult", userId: "bob" });
-      await setDoc(doc(db, "families/fam1/members/charlie"), { kind: "adult", userId: "charlie" });
+      await setDoc(doc(db, "families/fam1"), {
+        name: "Smiths",
+        createdBy: "alice",
+      });
+      await setDoc(doc(db, "families/fam1/members/alice"), {
+        kind: "adult",
+        userId: "alice",
+      });
+      await setDoc(doc(db, "families/fam1/members/bob"), {
+        kind: "adult",
+        userId: "bob",
+      });
+      await setDoc(doc(db, "families/fam1/members/charlie"), {
+        kind: "adult",
+        userId: "charlie",
+      });
       await setDoc(doc(db, "wishes/wish1"), {
         recipientId: "alice",
         creatorId: "alice",
@@ -195,8 +238,6 @@ describe("Real-time Synchronization", () => {
     });
 
     const bobDb = testEnv.authenticatedContext("bob").firestore();
-    const charlieDb = testEnv.authenticatedContext("charlie").firestore();
-    const aliceDb = testEnv.authenticatedContext("alice").firestore();
 
     // Alice (recipient) must never receive claims targeting herself
     const aliceClaims: Record<string, Claim>[] = [];
@@ -208,7 +249,7 @@ describe("Real-time Synchronization", () => {
         aliceClaims.push(claims);
       },
       undefined,
-      aliceDb as unknown as Firestore
+      createModularFirestoreAdapter(testEnv, "alice"),
     );
     expect(aliceClaims).toEqual([{}]);
     aliceUnsub();
@@ -223,7 +264,7 @@ describe("Real-time Synchronization", () => {
         charlieClaims.push(claims);
       },
       undefined,
-      charlieDb as unknown as Firestore
+      createModularFirestoreAdapter(testEnv, "charlie"),
     );
 
     // Bob also tracks his own claims
@@ -234,7 +275,7 @@ describe("Real-time Synchronization", () => {
         bobMyClaims.push(claims);
       },
       undefined,
-      bobDb as unknown as Firestore
+      createModularFirestoreAdapter(testEnv, "bob"),
     );
 
     await expect.poll(() => charlieClaims.length).toBeGreaterThanOrEqual(1);
@@ -250,34 +291,41 @@ describe("Real-time Synchronization", () => {
     });
 
     // Charlie sees the claim live immediately
-    await expect.poll(() => {
-      const current = charlieClaims[charlieClaims.length - 1];
-      return current["wish_wish1"]?.claimantId;
-    }).toBe("bob");
+    await expect
+      .poll(() => {
+        const current = charlieClaims[charlieClaims.length - 1];
+        return current["wish_wish1"]?.claimantId;
+      })
+      .toBe("bob");
 
     // Bob's My Claims updates live immediately
-    await expect.poll(() => {
-      const current = bobMyClaims[bobMyClaims.length - 1];
-      return current.some((c) => c.targetId === "wish1");
-    }).toBe(true);
+    await expect
+      .poll(() => {
+        const current = bobMyClaims[bobMyClaims.length - 1];
+        return current.some((c) => c.targetId === "wish1");
+      })
+      .toBe(true);
 
     // Bob unclaims
     await deleteDoc(doc(bobDb, "claims/wish_wish1"));
 
     // Charlie sees it unclaimed live immediately
-    await expect.poll(() => {
-      const current = charlieClaims[charlieClaims.length - 1];
-      return current["wish_wish1"];
-    }).toBeUndefined();
+    await expect
+      .poll(() => {
+        const current = charlieClaims[charlieClaims.length - 1];
+        return current["wish_wish1"];
+      })
+      .toBeUndefined();
 
     // Bob's My Claims shows 0 claims live immediately
-    await expect.poll(() => {
-      const current = bobMyClaims[bobMyClaims.length - 1];
-      return current.length;
-    }).toBe(0);
+    await expect
+      .poll(() => {
+        const current = bobMyClaims[bobMyClaims.length - 1];
+        return current.length;
+      })
+      .toBe(0);
 
     charlieUnsub();
     bobMyClaimsUnsub();
   });
 });
-

@@ -23,6 +23,7 @@ import type {
   FamilyRegistrationDriver,
   FamilyRegistrationObservation,
 } from "../prototype/FamilyRegistrationDriver";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 
 export class FamilyRegistrationSubcutaneousDriver implements FamilyRegistrationDriver {
   private readonly container = createSessionContainer("family-registration");
@@ -48,9 +49,9 @@ export class FamilyRegistrationSubcutaneousDriver implements FamilyRegistrationD
       createdAt: new Date().toISOString(),
       lastSelectedFamilyId: null,
     };
-    this.db = this.testEnv
-      .authenticatedContext(this.uid, { email: this.email })
-      .firestore() as unknown as Firestore;
+    this.db = createModularFirestoreAdapter(this.testEnv, this.uid, {
+      email: this.email,
+    });
     await this.testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(
         doc(context.firestore(), `users/${this.uid}`),

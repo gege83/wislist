@@ -12,6 +12,8 @@ import {
   updateChildGuardians,
 } from "../../src/lib/families";
 import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
   createFirestoreTestEnvironment,
   seedFamilyFixture,
 } from "../helpers/firestore";
@@ -62,6 +64,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await cleanupModularFirestoreAdapters(testEnv);
   await testEnv?.cleanup();
 });
 
@@ -97,13 +100,24 @@ describe("Family Admin authorization", () => {
 
   it("updates Admin role and Admin count together through the production operation", async () => {
     await seedFamily();
-    const aliceDb = testEnv.authenticatedContext("alice").firestore();
 
-    await toggleAdminRole(familyId, "bob", true, makeUser("alice"), aliceDb);
+    await toggleAdminRole(
+      familyId,
+      "bob",
+      true,
+      makeUser("alice"),
+      createModularFirestoreAdapter(testEnv, "alice"),
+    );
     expect((await readMember("bob"))?.admin).toBe(true);
     expect((await readFamily())?.adminCount).toBe(2);
 
-    await toggleAdminRole(familyId, "bob", false, makeUser("alice"), aliceDb);
+    await toggleAdminRole(
+      familyId,
+      "bob",
+      false,
+      makeUser("alice"),
+      createModularFirestoreAdapter(testEnv, "alice"),
+    );
     expect((await readMember("bob"))?.admin).toBe(false);
     expect((await readFamily())?.adminCount).toBe(1);
   });
@@ -156,11 +170,21 @@ describe("Family Admin authorization", () => {
       { id: "alice", admin: true },
       { id: "bob", admin: true },
     ]);
-    const aliceDb = testEnv.authenticatedContext("alice").firestore();
-    const bobDb = testEnv.authenticatedContext("bob").firestore();
     const outcomes = await Promise.allSettled([
-      toggleAdminRole(familyId, "bob", false, makeUser("alice"), aliceDb),
-      toggleAdminRole(familyId, "alice", false, makeUser("bob"), bobDb),
+      toggleAdminRole(
+        familyId,
+        "bob",
+        false,
+        makeUser("alice"),
+        createModularFirestoreAdapter(testEnv, "alice"),
+      ),
+      toggleAdminRole(
+        familyId,
+        "alice",
+        false,
+        makeUser("bob"),
+        createModularFirestoreAdapter(testEnv, "bob"),
+      ),
     ]);
 
     expect(
@@ -179,13 +203,23 @@ describe("Family Admin authorization", () => {
 
   it("blocks demoting or removing the last Admin, and allows an authorized self-removal", async () => {
     await seedFamily([{ id: "alice", admin: true }]);
-    const aliceDb = testEnv.authenticatedContext("alice").firestore();
 
     await expect(
-      toggleAdminRole(familyId, "alice", false, makeUser("alice"), aliceDb),
+      toggleAdminRole(
+        familyId,
+        "alice",
+        false,
+        makeUser("alice"),
+        createModularFirestoreAdapter(testEnv, "alice"),
+      ),
     ).rejects.toThrow(/last admin/i);
     await expect(
-      removeFamilyMember(familyId, "alice", makeUser("alice"), aliceDb),
+      removeFamilyMember(
+        familyId,
+        "alice",
+        makeUser("alice"),
+        createModularFirestoreAdapter(testEnv, "alice"),
+      ),
     ).rejects.toThrow(/last admin/i);
     expect((await readFamily())?.adminCount).toBe(1);
 
@@ -193,20 +227,33 @@ describe("Family Admin authorization", () => {
       { id: "alice", admin: true },
       { id: "bob", admin: true },
     ]);
-    const bobDb = testEnv.authenticatedContext("bob").firestore();
-    await removeFamilyMember(familyId, "bob", makeUser("bob"), bobDb);
+    await removeFamilyMember(
+      familyId,
+      "bob",
+      makeUser("bob"),
+      createModularFirestoreAdapter(testEnv, "bob"),
+    );
     expect((await readMember("bob"))?.removedAt).toEqual(expect.any(String));
     expect((await readFamily())?.adminCount).toBe(1);
   });
 
   it("allows non-Admin self-removal but denies removing another Family Member", async () => {
     await seedFamily();
-    const bobDb = testEnv.authenticatedContext("bob").firestore();
 
     await expect(
-      removeFamilyMember(familyId, "charlie", makeUser("bob"), bobDb),
+      removeFamilyMember(
+        familyId,
+        "charlie",
+        makeUser("bob"),
+        createModularFirestoreAdapter(testEnv, "bob"),
+      ),
     ).rejects.toThrow(/only admins/i);
-    await removeFamilyMember(familyId, "bob", makeUser("bob"), bobDb);
+    await removeFamilyMember(
+      familyId,
+      "bob",
+      makeUser("bob"),
+      createModularFirestoreAdapter(testEnv, "bob"),
+    );
     expect((await readMember("bob"))?.removedAt).toEqual(expect.any(String));
     expect((await readFamily())?.adminCount).toBe(1);
   });
@@ -221,7 +268,6 @@ describe("managed child and Wish authorization", () => {
       { id: "kid", kind: "managedChild", guardianIds: ["alice"] },
     ]);
     const aliceDb = testEnv.authenticatedContext("alice").firestore();
-    const bobDb = testEnv.authenticatedContext("bob").firestore();
     const charlieDb = testEnv.authenticatedContext("charlie").firestore();
     const outsiderDb = testEnv.authenticatedContext("outsider").firestore();
     const childPath = `families/${familyId}/members/child`;
@@ -243,7 +289,7 @@ describe("managed child and Wish authorization", () => {
         "child",
         ["alice", "bob"],
         makeUser("alice"),
-        aliceDb,
+        createModularFirestoreAdapter(testEnv, "alice"),
       ),
     );
     await assertFails(
@@ -252,11 +298,17 @@ describe("managed child and Wish authorization", () => {
         "child",
         ["alice", "bob", "kid"],
         makeUser("alice"),
-        aliceDb,
+        createModularFirestoreAdapter(testEnv, "alice"),
       ),
     );
     await assertSucceeds(
-      updateChildGuardians(familyId, "child", ["bob"], makeUser("bob"), bobDb),
+      updateChildGuardians(
+        familyId,
+        "child",
+        ["bob"],
+        makeUser("bob"),
+        createModularFirestoreAdapter(testEnv, "bob"),
+      ),
     );
     await assertFails(
       updateDoc(doc(charlieDb, childPath), { guardianIds: ["charlie"] }),
@@ -334,7 +386,7 @@ describe("managed child and Wish authorization", () => {
         "child",
         ["alice"],
         makeUser("kid"),
-        kidDb,
+        createModularFirestoreAdapter(testEnv, "kid"),
       ),
     );
   });

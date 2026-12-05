@@ -9,6 +9,10 @@ import { FamilyMember } from "../../src/types";
 import { updateChildGuardians } from "../../src/lib/families";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../helpers/firestore";
 
 let testEnv: RulesTestEnvironment;
 
@@ -27,6 +31,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (testEnv) {
+    await cleanupModularFirestoreAdapters(testEnv);
     await testEnv.cleanup();
   }
 });
@@ -119,7 +124,7 @@ describe("Managed Child Profiles", () => {
       "child_timmy",
       ["alice", "bob"],
       { uid: "alice" } as User,
-      aliceDb,
+      createModularFirestoreAdapter(testEnv, "alice"),
     );
 
     let snap = await getDoc(childRefAlice);
@@ -131,7 +136,7 @@ describe("Managed Child Profiles", () => {
       "child_timmy",
       ["bob"],
       { uid: "bob" } as User,
-      bobDb,
+      createModularFirestoreAdapter(testEnv, "bob"),
     );
 
     snap = await getDoc(childRefBob);

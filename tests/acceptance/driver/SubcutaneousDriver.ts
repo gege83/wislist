@@ -42,6 +42,7 @@ import {
   getGiftIdeasForRecipient,
 } from "../../../src/lib/giftIdeas";
 import { createSessionContainer } from "../harness/acceptanceHarness";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 
 export class SubcutaneousSession {
   public readonly container: HTMLDivElement;
@@ -73,9 +74,7 @@ export class SubcutaneousSession {
       lastSelectedFamilyId: familyId,
     };
 
-    this.db = testEnv
-      .authenticatedContext(uid, { email })
-      .firestore() as unknown as Firestore;
+    this.db = createModularFirestoreAdapter(testEnv, uid, { email });
     this.container = createSessionContainer(name);
 
     const authValue: AuthContextValue = {

@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { initializeApp } from "firebase-admin/app";
+import { deleteApp, initializeApp } from "firebase-admin/app";
 import {
   getFirestore as getAdminFirestore,
   Timestamp,
 } from "firebase-admin/firestore";
 import { doc, setDoc } from "firebase/firestore";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { createFirestoreTestEnvironment } from "../helpers/firestore";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+  createFirestoreTestEnvironment,
+} from "../helpers/firestore";
 import { migrateFamilyAdminCounts } from "../../scripts/migrate-family-admin-count.mjs";
 import { toggleAdminRole } from "../../src/lib/families";
 import type { User } from "firebase/auth";
@@ -23,8 +27,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (testEnv) {
+    await cleanupModularFirestoreAdapters(testEnv);
+  }
   await testEnv?.cleanup();
-  await adminApp?.delete();
+  if (adminApp) {
+    await deleteApp(adminApp);
+  }
 });
 
 beforeEach(async () => {
@@ -73,9 +82,14 @@ describe("Family Admin count migration", () => {
       });
     });
 
-    const aliceDb = testEnv.authenticatedContext("alice").firestore();
     await expect(
-      toggleAdminRole("legacy", "bob", true, { uid: "alice" } as User, aliceDb),
+      toggleAdminRole(
+        "legacy",
+        "bob",
+        true,
+        { uid: "alice" } as User,
+        createModularFirestoreAdapter(testEnv, "alice"),
+      ),
     ).rejects.toThrow(/migrated/i);
 
     const result = await migrateFamilyAdminCounts(adminFirestore);
@@ -94,7 +108,7 @@ describe("Family Admin count migration", () => {
       "bob",
       true,
       { uid: "alice" } as User,
-      aliceDb,
+      createModularFirestoreAdapter(testEnv, "alice"),
     );
     expect(
       (await adminFirestore.doc("families/legacy").get()).data()?.adminCount,

@@ -12,6 +12,7 @@ import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
 import { FamilyAdministrationSubcutaneousDriver } from "./driver/FamilyAdministrationSubcutaneousDriver";
 import { FamilyAdministrationDsl } from "./prototype/FamilyAdministrationDsl";
+import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Family Administration", () => {
   let testEnv: RulesTestEnvironment;
@@ -24,6 +25,7 @@ describe("Family Administration", () => {
 
   afterAll(async () => {
     await driver?.cleanup();
+    await cleanupModularFirestoreAdapters(testEnv);
     await testEnv?.cleanup();
   });
 

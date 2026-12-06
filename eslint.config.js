@@ -27,6 +27,33 @@ export default tseslint.config(
     },
   },
   {
+    files: ["tests/acceptance/**/*.acceptance.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@firebase/*",
+                "firebase/*",
+                "**/harness/*",
+                "**/helpers/*",
+                "@testing-library/*",
+                "react",
+                "react/*",
+                "react-dom",
+                "react-dom/*",
+              ],
+              message:
+                "Layer 1 acceptance specs must stay technology-agnostic. Move Firebase, React, DOM, and harness details into Layer 4 drivers.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["scripts/**/*.{js,mjs}"],
     languageOptions: {
       ecmaVersion: 2022,

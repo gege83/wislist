@@ -22,14 +22,11 @@ import type { Invite, UserProfile } from "../../../src/types";
 import { normalizeEmail } from "../../../src/lib/auth";
 import { acceptInvite } from "../../../src/lib/families";
 import {
-  createAcceptanceTestEnvironment,
+  AcceptanceEmulatorEnvironment,
   createSessionContainer,
   cleanupSessionContainers,
 } from "../harness/acceptanceHarness";
-import {
-  cleanupModularFirestoreAdapters,
-  createModularFirestoreAdapter,
-} from "../../helpers/firestore";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 import type {
   FamilyMembershipObservation,
   InviteLifecycleDriver,
@@ -51,21 +48,18 @@ interface SessionState {
 }
 
 export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver {
-  private testEnv: RulesTestEnvironment | null = null;
+  private readonly emulator = new AcceptanceEmulatorEnvironment(
+    "invite-lifecycle",
+  );
   private readonly sessions = new Map<string, SessionState>();
   private readonly familyIds = new Map<string, string>();
 
   private getTestEnv(): RulesTestEnvironment {
-    if (!this.testEnv) {
-      throw new Error(
-        "Driver not initialized. Call init() before running tests.",
-      );
-    }
-    return this.testEnv;
+    return this.emulator.getTestEnv();
   }
 
   async init(): Promise<void> {
-    this.testEnv = await createAcceptanceTestEnvironment("invite-lifecycle");
+    await this.emulator.init();
   }
 
   async reset(): Promise<void> {
@@ -79,9 +73,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
     this.sessions.clear();
     this.familyIds.clear();
     cleanupSessionContainers();
-    if (this.testEnv) {
-      await this.testEnv.clearFirestore();
-    }
+    await this.emulator.clearFirestore();
   }
 
   private getMemberUid(name: string): string {
@@ -670,10 +662,6 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
 
   async cleanup(): Promise<void> {
     await this.reset();
-    if (this.testEnv) {
-      await cleanupModularFirestoreAdapters(this.testEnv);
-      await this.testEnv.cleanup();
-      this.testEnv = null;
-    }
+    await this.emulator.cleanup();
   }
 }

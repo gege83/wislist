@@ -43,6 +43,7 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm run check:scripts
       - run: npx firebase-tools emulators:exec --only firestore --project wishlist-e9f11 "npm test && npm run test:acceptance:local"
       - run: npm run build
 

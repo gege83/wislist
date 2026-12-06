@@ -21,14 +21,11 @@ import { normalizeEmail } from "../../../src/lib/auth";
 import { removeFamilyMember, toggleAdminRole } from "../../../src/lib/families";
 import type { UserProfile } from "../../../src/types";
 import {
+  AcceptanceEmulatorEnvironment,
   cleanupSessionContainers,
-  createAcceptanceTestEnvironment,
   createSessionContainer,
 } from "../harness/acceptanceHarness";
-import {
-  cleanupModularFirestoreAdapters,
-  createModularFirestoreAdapter,
-} from "../../helpers/firestore";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 import type {
   FamilyActiveObservation,
   FamilyAdministrationDriver,
@@ -52,25 +49,20 @@ interface SessionState extends MemberRecord {
 }
 
 export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrationDriver {
-  private testEnv: RulesTestEnvironment | null = null;
+  private readonly emulator = new AcceptanceEmulatorEnvironment(
+    "family-administration",
+  );
   private readonly members = new Map<string, MemberRecord>();
   private readonly sessions = new Map<string, SessionState>();
   private readonly familyIds = new Map<string, string>();
   private activeFamilyName: string | null = null;
 
   private getTestEnv(): RulesTestEnvironment {
-    if (!this.testEnv) {
-      throw new Error(
-        "Driver not initialized. Call init() before running tests.",
-      );
-    }
-    return this.testEnv;
+    return this.emulator.getTestEnv();
   }
 
   async init(): Promise<void> {
-    this.testEnv = await createAcceptanceTestEnvironment(
-      "family-administration",
-    );
+    await this.emulator.init();
   }
 
   async reset(): Promise<void> {
@@ -86,9 +78,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     this.familyIds.clear();
     this.activeFamilyName = null;
     cleanupSessionContainers();
-    if (this.testEnv) {
-      await this.testEnv.clearFirestore();
-    }
+    await this.emulator.clearFirestore();
   }
 
   private getMemberUid(name: string): string {
@@ -566,10 +556,6 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
 
   async cleanup(): Promise<void> {
     await this.reset();
-    if (this.testEnv) {
-      await cleanupModularFirestoreAdapters(this.testEnv);
-      await this.testEnv.cleanup();
-      this.testEnv = null;
-    }
+    await this.emulator.cleanup();
   }
 }

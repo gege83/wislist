@@ -73,13 +73,17 @@ export async function cleanupModularFirestoreAdapters(
 export async function createFirestoreTestEnvironment(
   projectId: string,
 ): Promise<RulesTestEnvironment> {
-  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+  const host = process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+  process.env.FIRESTORE_EMULATOR_HOST = host;
+  const [hostName, portStr] = host.split(":");
+  const port = portStr ? parseInt(portStr, 10) : 8080;
+
   return initializeTestEnvironment({
     projectId,
     firestore: {
       rules: readFileSync(resolve(process.cwd(), "firestore.rules"), "utf8"),
-      host: "127.0.0.1",
-      port: 8080,
+      host: hostName,
+      port,
     },
   });
 }

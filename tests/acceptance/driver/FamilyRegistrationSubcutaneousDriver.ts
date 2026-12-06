@@ -7,7 +7,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import type { Firestore } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -19,20 +18,19 @@ import {
 import { FamilySetupScreen } from "../../../src/components/FamilySetupScreen";
 import type { UserProfile } from "../../../src/types";
 import {
-  createAcceptanceTestEnvironment,
+  AcceptanceEmulatorEnvironment,
   createSessionContainer,
 } from "../harness/acceptanceHarness";
 import type {
   FamilyRegistrationDriver,
   FamilyRegistrationObservation,
 } from "../prototype/FamilyRegistrationDriver";
-import {
-  cleanupModularFirestoreAdapters,
-  createModularFirestoreAdapter,
-} from "../../helpers/firestore";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 
 export class FamilyRegistrationSubcutaneousDriver implements FamilyRegistrationDriver {
-  private testEnv: RulesTestEnvironment | null = null;
+  private readonly emulator = new AcceptanceEmulatorEnvironment(
+    "family-registration",
+  );
   private container: HTMLDivElement | null = null;
   private readonly uid = "alice";
   private readonly email = "alice@example.com";
@@ -46,17 +44,8 @@ export class FamilyRegistrationSubcutaneousDriver implements FamilyRegistrationD
   private familyId: string | null = null;
   private unmount: (() => void) | null = null;
 
-  private getTestEnv(): RulesTestEnvironment {
-    if (!this.testEnv) {
-      throw new Error(
-        "Driver not initialized. Call init() before running tests.",
-      );
-    }
-    return this.testEnv;
-  }
-
   async init(): Promise<void> {
-    this.testEnv = await createAcceptanceTestEnvironment("family-registration");
+    await this.emulator.init();
   }
 
   async reset(): Promise<void> {
@@ -67,13 +56,11 @@ export class FamilyRegistrationSubcutaneousDriver implements FamilyRegistrationD
     this.profile = null;
     this.db = null;
     this.familyId = null;
-    if (this.testEnv) {
-      await this.testEnv.clearFirestore();
-    }
+    await this.emulator.clearFirestore();
   }
 
   async signInWithoutFamily(name: string): Promise<void> {
-    const testEnv = this.getTestEnv();
+    const testEnv = this.emulator.getTestEnv();
     this.container = createSessionContainer("family-registration");
     this.profile = {
       displayName: name,
@@ -158,10 +145,6 @@ export class FamilyRegistrationSubcutaneousDriver implements FamilyRegistrationD
 
   async cleanup(): Promise<void> {
     await this.reset();
-    if (this.testEnv) {
-      await cleanupModularFirestoreAdapters(this.testEnv);
-      await this.testEnv.cleanup();
-      this.testEnv = null;
-    }
+    await this.emulator.cleanup();
   }
 }

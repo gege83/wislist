@@ -4,6 +4,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { cleanupModularFirestoreAdapters } from "../../helpers/firestore";
 
 const SESSION_CONTAINER_ATTR = "data-acceptance-session";
 
@@ -41,4 +42,37 @@ export function createSessionContainer(memberName: string): HTMLDivElement {
 export function cleanupSessionContainers(): void {
   const containers = document.querySelectorAll(`[${SESSION_CONTAINER_ATTR}]`);
   containers.forEach((container) => container.remove());
+}
+
+export class AcceptanceEmulatorEnvironment {
+  private testEnv: RulesTestEnvironment | null = null;
+
+  constructor(private readonly suiteName: string) {}
+
+  getTestEnv(): RulesTestEnvironment {
+    if (!this.testEnv) {
+      throw new Error(
+        "Driver not initialized. Call init() before running tests.",
+      );
+    }
+    return this.testEnv;
+  }
+
+  async init(): Promise<void> {
+    this.testEnv = await createAcceptanceTestEnvironment(this.suiteName);
+  }
+
+  async clearFirestore(): Promise<void> {
+    if (this.testEnv) {
+      await this.testEnv.clearFirestore();
+    }
+  }
+
+  async cleanup(): Promise<void> {
+    if (this.testEnv) {
+      await cleanupModularFirestoreAdapters(this.testEnv);
+      await this.testEnv.cleanup();
+      this.testEnv = null;
+    }
+  }
 }

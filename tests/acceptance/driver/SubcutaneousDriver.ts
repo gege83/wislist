@@ -42,13 +42,10 @@ import {
   getGiftIdeasForRecipient,
 } from "../../../src/lib/giftIdeas";
 import {
-  createAcceptanceTestEnvironment,
+  AcceptanceEmulatorEnvironment,
   createSessionContainer,
 } from "../harness/acceptanceHarness";
-import {
-  cleanupModularFirestoreAdapters,
-  createModularFirestoreAdapter,
-} from "../../helpers/firestore";
+import { createModularFirestoreAdapter } from "../../helpers/firestore";
 
 export class SubcutaneousSession {
   public readonly container: HTMLDivElement;
@@ -123,22 +120,19 @@ export class SubcutaneousSession {
 }
 
 export class SubcutaneousDriver implements WishlistDriver {
-  private testEnv: RulesTestEnvironment | null = null;
+  private readonly emulator = new AcceptanceEmulatorEnvironment(
+    "surprise-privacy",
+  );
   private familyIds = new Map<string, string>();
   private memberUids = new Map<string, string>();
   private sessions = new Map<string, SubcutaneousSession>();
 
   private getTestEnv(): RulesTestEnvironment {
-    if (!this.testEnv) {
-      throw new Error(
-        "Driver not initialized. Call init() before running tests.",
-      );
-    }
-    return this.testEnv;
+    return this.emulator.getTestEnv();
   }
 
   async init(): Promise<void> {
-    this.testEnv = await createAcceptanceTestEnvironment("surprise-privacy");
+    await this.emulator.init();
   }
 
   async reset(): Promise<void> {
@@ -148,18 +142,12 @@ export class SubcutaneousDriver implements WishlistDriver {
     this.sessions.clear();
     this.familyIds.clear();
     this.memberUids.clear();
-    if (this.testEnv) {
-      await this.testEnv.clearFirestore();
-    }
+    await this.emulator.clearFirestore();
   }
 
   async cleanup(): Promise<void> {
     await this.reset();
-    if (this.testEnv) {
-      await cleanupModularFirestoreAdapters(this.testEnv);
-      await this.testEnv.cleanup();
-      this.testEnv = null;
-    }
+    await this.emulator.cleanup();
   }
 
   getFamilyId(familyName: string): string {

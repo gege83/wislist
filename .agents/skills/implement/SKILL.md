@@ -10,6 +10,6 @@ Use /tdd where possible, at pre-agreed seams.
 
 Run typechecking regularly, single test files regularly, and the full test suite once at the end.
 
-Once done, use /code-review to review the work.
+Before committing, run the two-axis review in `.agents/skills/code-review/SKILL.md` against the pre-task `HEAD` and fix any findings.
 
 Commit your work to the current branch.

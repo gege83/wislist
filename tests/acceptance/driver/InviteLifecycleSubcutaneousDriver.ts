@@ -22,10 +22,14 @@ import type { Invite, UserProfile } from "../../../src/types";
 import { normalizeEmail } from "../../../src/lib/auth";
 import { acceptInvite } from "../../../src/lib/families";
 import {
+  createAcceptanceTestEnvironment,
   createSessionContainer,
   cleanupSessionContainers,
 } from "../harness/acceptanceHarness";
-import { createModularFirestoreAdapter } from "../../helpers/firestore";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../../helpers/firestore";
 import type {
   FamilyMembershipObservation,
   InviteLifecycleDriver,
@@ -47,10 +51,38 @@ interface SessionState {
 }
 
 export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver {
+  private testEnv: RulesTestEnvironment | null = null;
   private readonly sessions = new Map<string, SessionState>();
   private readonly familyIds = new Map<string, string>();
 
-  constructor(private readonly testEnv: RulesTestEnvironment) {}
+  private getTestEnv(): RulesTestEnvironment {
+    if (!this.testEnv) {
+      throw new Error(
+        "Driver not initialized. Call init() before running tests.",
+      );
+    }
+    return this.testEnv;
+  }
+
+  async init(): Promise<void> {
+    this.testEnv = await createAcceptanceTestEnvironment("invite-lifecycle");
+  }
+
+  async reset(): Promise<void> {
+    for (const session of this.sessions.values()) {
+      try {
+        session.unmount();
+      } catch {
+        // ignore unmount errors
+      }
+    }
+    this.sessions.clear();
+    this.familyIds.clear();
+    cleanupSessionContainers();
+    if (this.testEnv) {
+      await this.testEnv.clearFirestore();
+    }
+  }
 
   private getMemberUid(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]/g, "-");
@@ -84,7 +116,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
       lastSelectedFamilyId: familyId,
     };
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, `families/${familyId}`), {
         name: familyName,
@@ -122,7 +154,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
       lastSelectedFamilyId: null,
     };
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, `users/${uid}`), profile);
     });
@@ -144,7 +176,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
     }
 
     const container = createSessionContainer(name);
-    const db = createModularFirestoreAdapter(this.testEnv, uid, {
+    const db = createModularFirestoreAdapter(this.getTestEnv(), uid, {
       email: email.trim(),
     });
 
@@ -612,7 +644,7 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
       rejectedBy: params.status === "rejected" ? creatorUid : null,
     };
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, "invites", inviteId), inviteData);
     });
@@ -637,14 +669,11 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
   }
 
   async cleanup(): Promise<void> {
-    for (const session of this.sessions.values()) {
-      try {
-        session.unmount();
-      } catch {
-        // ignore unmount errors
-      }
+    await this.reset();
+    if (this.testEnv) {
+      await cleanupModularFirestoreAdapters(this.testEnv);
+      await this.testEnv.cleanup();
+      this.testEnv = null;
     }
-    this.sessions.clear();
-    cleanupSessionContainers();
   }
 }

@@ -11,32 +11,23 @@
  * So that I can choose whether to join the Family
  */
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
-import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
 import { InviteLifecycleSubcutaneousDriver } from "./driver/InviteLifecycleSubcutaneousDriver";
 import { InviteLifecycleDsl } from "./prototype/InviteLifecycleDsl";
-import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Family Member Invite Lifecycle", () => {
-  let testEnv: RulesTestEnvironment;
-  let driver: InviteLifecycleSubcutaneousDriver;
-  let invites: InviteLifecycleDsl;
+  const driver = new InviteLifecycleSubcutaneousDriver();
+  const invites = new InviteLifecycleDsl(driver);
 
   beforeAll(async () => {
-    testEnv = await createAcceptanceTestEnvironment("invite-lifecycle");
+    await driver.init();
   });
 
   afterAll(async () => {
-    await driver?.cleanup();
-    await cleanupModularFirestoreAdapters(testEnv);
-    await testEnv?.cleanup();
+    await driver.cleanup();
   });
 
   beforeEach(async () => {
-    await driver?.cleanup();
-    await testEnv.clearFirestore();
-    driver = new InviteLifecycleSubcutaneousDriver(testEnv);
-    invites = new InviteLifecycleDsl(driver);
+    await driver.reset();
   });
 
   it("allows a Family Admin to create an email-addressed Invite and track its sent status", async () => {

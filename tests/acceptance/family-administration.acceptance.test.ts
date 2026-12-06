@@ -8,32 +8,23 @@
  * So that the Family stays organized and always retains at least one Admin
  */
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
-import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
 import { FamilyAdministrationSubcutaneousDriver } from "./driver/FamilyAdministrationSubcutaneousDriver";
 import { FamilyAdministrationDsl } from "./prototype/FamilyAdministrationDsl";
-import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Family Administration", () => {
-  let testEnv: RulesTestEnvironment;
-  let driver: FamilyAdministrationSubcutaneousDriver;
-  let familyAdmin: FamilyAdministrationDsl;
+  const driver = new FamilyAdministrationSubcutaneousDriver();
+  const familyAdmin = new FamilyAdministrationDsl(driver);
 
   beforeAll(async () => {
-    testEnv = await createAcceptanceTestEnvironment("family-administration");
+    await driver.init();
   });
 
   afterAll(async () => {
-    await driver?.cleanup();
-    await cleanupModularFirestoreAdapters(testEnv);
-    await testEnv?.cleanup();
+    await driver.cleanup();
   });
 
   beforeEach(async () => {
-    await driver?.cleanup();
-    await testEnv.clearFirestore();
-    driver = new FamilyAdministrationSubcutaneousDriver(testEnv);
-    familyAdmin = new FamilyAdministrationDsl(driver);
+    await driver.reset();
   });
 
   it("allows an Admin to promote an adult Family Member to Admin", async () => {

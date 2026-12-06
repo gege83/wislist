@@ -8,50 +8,24 @@
  * So that gift ideas and claims remain a complete surprise to the recipient
  */
 
-import {
-  describe,
-  it,
-  expect,
-  beforeAll,
-  afterAll,
-  beforeEach,
-  afterEach,
-} from "vitest";
-import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { WishlistAppDsl } from "./prototype/dsl";
 import { SubcutaneousDriver } from "./driver/SubcutaneousDriver";
-import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
-import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Surprise Privacy & Gift Coordination", () => {
-  let testEnv: RulesTestEnvironment;
-  let driver: SubcutaneousDriver;
-  let wishlist: WishlistAppDsl;
+  const driver = new SubcutaneousDriver();
+  const wishlist = new WishlistAppDsl(driver);
 
   beforeAll(async () => {
-    testEnv = await createAcceptanceTestEnvironment("surprise-privacy");
+    await driver.init();
   });
 
   afterAll(async () => {
-    if (driver) {
-      await driver.cleanup();
-    }
-    if (testEnv) {
-      await cleanupModularFirestoreAdapters(testEnv);
-      await testEnv.cleanup();
-    }
+    await driver.cleanup();
   });
 
   beforeEach(async () => {
-    await testEnv.clearFirestore();
-    driver = new SubcutaneousDriver(testEnv);
-    wishlist = new WishlistAppDsl(driver);
-  });
-
-  afterEach(async () => {
-    if (driver) {
-      await driver.cleanup();
-    }
+    await driver.reset();
   });
 
   it("1. Wish Claiming: hides claims from the recipient while showing them to other family members", async () => {

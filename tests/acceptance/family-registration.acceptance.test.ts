@@ -1,29 +1,20 @@
 /** Layer 1: Executable Family Registration specification. */
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
-import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { createAcceptanceTestEnvironment } from "./harness/acceptanceHarness";
 import { FamilyRegistrationSubcutaneousDriver } from "./driver/FamilyRegistrationSubcutaneousDriver";
 import { FamilyRegistrationDsl } from "./prototype/FamilyRegistrationDsl";
-import { cleanupModularFirestoreAdapters } from "../helpers/firestore";
 
 describe("Family Registration", () => {
-  let testEnv: RulesTestEnvironment;
-  let driver: FamilyRegistrationSubcutaneousDriver;
-  let familyRegistration: FamilyRegistrationDsl;
+  const driver = new FamilyRegistrationSubcutaneousDriver();
+  const familyRegistration = new FamilyRegistrationDsl(driver);
 
   beforeAll(async () => {
-    testEnv = await createAcceptanceTestEnvironment("family-registration");
+    await driver.init();
   });
   afterAll(async () => {
-    driver?.cleanup();
-    await cleanupModularFirestoreAdapters(testEnv);
-    await testEnv?.cleanup();
+    await driver.cleanup();
   });
   beforeEach(async () => {
-    driver?.cleanup();
-    await testEnv.clearFirestore();
-    driver = new FamilyRegistrationSubcutaneousDriver(testEnv);
-    familyRegistration = new FamilyRegistrationDsl(driver);
+    await driver.reset();
   });
 
   it("registers the creator as the initial Admin of their new Family", async () => {

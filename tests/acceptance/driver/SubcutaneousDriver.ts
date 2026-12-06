@@ -41,8 +41,14 @@ import {
   createGiftIdea,
   getGiftIdeasForRecipient,
 } from "../../../src/lib/giftIdeas";
-import { createSessionContainer } from "../harness/acceptanceHarness";
-import { createModularFirestoreAdapter } from "../../helpers/firestore";
+import {
+  createAcceptanceTestEnvironment,
+  createSessionContainer,
+} from "../harness/acceptanceHarness";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../../helpers/firestore";
 
 export class SubcutaneousSession {
   public readonly container: HTMLDivElement;
@@ -117,13 +123,23 @@ export class SubcutaneousSession {
 }
 
 export class SubcutaneousDriver implements WishlistDriver {
+  private testEnv: RulesTestEnvironment | null = null;
   private familyIds = new Map<string, string>();
   private memberUids = new Map<string, string>();
   private sessions = new Map<string, SubcutaneousSession>();
 
-  constructor(private readonly testEnv: RulesTestEnvironment) {}
+  private getTestEnv(): RulesTestEnvironment {
+    if (!this.testEnv) {
+      throw new Error(
+        "Driver not initialized. Call init() before running tests.",
+      );
+    }
+    return this.testEnv;
+  }
 
-  async init(): Promise<void> {}
+  async init(): Promise<void> {
+    this.testEnv = await createAcceptanceTestEnvironment("surprise-privacy");
+  }
 
   async reset(): Promise<void> {
     for (const session of this.sessions.values()) {
@@ -132,10 +148,18 @@ export class SubcutaneousDriver implements WishlistDriver {
     this.sessions.clear();
     this.familyIds.clear();
     this.memberUids.clear();
+    if (this.testEnv) {
+      await this.testEnv.clearFirestore();
+    }
   }
 
   async cleanup(): Promise<void> {
     await this.reset();
+    if (this.testEnv) {
+      await cleanupModularFirestoreAdapters(this.testEnv);
+      await this.testEnv.cleanup();
+      this.testEnv = null;
+    }
   }
 
   getFamilyId(familyName: string): string {
@@ -159,7 +183,7 @@ export class SubcutaneousDriver implements WishlistDriver {
     this.familyIds.set(familyName, familyId);
     this.memberUids.set(adminMemberName, adminUid);
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, `families/${familyId}`), {
         name: familyName,
@@ -201,7 +225,7 @@ export class SubcutaneousDriver implements WishlistDriver {
 
     this.memberUids.set(memberName, memberUid);
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, `families/${familyId}/members/${memberUid}`), {
         id: memberUid,
@@ -232,7 +256,11 @@ export class SubcutaneousDriver implements WishlistDriver {
 
     let session = this.sessions.get(memberName);
     if (!session) {
-      session = new SubcutaneousSession(memberName, familyId, this.testEnv);
+      session = new SubcutaneousSession(
+        memberName,
+        familyId,
+        this.getTestEnv(),
+      );
       this.sessions.set(memberName, session);
     }
 

@@ -22,9 +22,13 @@ import { removeFamilyMember, toggleAdminRole } from "../../../src/lib/families";
 import type { UserProfile } from "../../../src/types";
 import {
   cleanupSessionContainers,
+  createAcceptanceTestEnvironment,
   createSessionContainer,
 } from "../harness/acceptanceHarness";
-import { createModularFirestoreAdapter } from "../../helpers/firestore";
+import {
+  cleanupModularFirestoreAdapters,
+  createModularFirestoreAdapter,
+} from "../../helpers/firestore";
 import type {
   FamilyActiveObservation,
   FamilyAdministrationDriver,
@@ -48,12 +52,44 @@ interface SessionState extends MemberRecord {
 }
 
 export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrationDriver {
+  private testEnv: RulesTestEnvironment | null = null;
   private readonly members = new Map<string, MemberRecord>();
   private readonly sessions = new Map<string, SessionState>();
   private readonly familyIds = new Map<string, string>();
   private activeFamilyName: string | null = null;
 
-  constructor(private readonly testEnv: RulesTestEnvironment) {}
+  private getTestEnv(): RulesTestEnvironment {
+    if (!this.testEnv) {
+      throw new Error(
+        "Driver not initialized. Call init() before running tests.",
+      );
+    }
+    return this.testEnv;
+  }
+
+  async init(): Promise<void> {
+    this.testEnv = await createAcceptanceTestEnvironment(
+      "family-administration",
+    );
+  }
+
+  async reset(): Promise<void> {
+    for (const session of this.sessions.values()) {
+      try {
+        session.unmount();
+      } catch {
+        // ignore unmount errors
+      }
+    }
+    this.sessions.clear();
+    this.members.clear();
+    this.familyIds.clear();
+    this.activeFamilyName = null;
+    cleanupSessionContainers();
+    if (this.testEnv) {
+      await this.testEnv.clearFirestore();
+    }
+  }
 
   private getMemberUid(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]/g, "-");
@@ -84,7 +120,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
       lastSelectedFamilyId: familyId,
     };
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       await setDoc(doc(adminDb, `families/${familyId}`), {
         name: familyName,
@@ -134,7 +170,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
       lastSelectedFamilyId: familyId,
     };
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       if (isAdmin) {
         const familyRef = doc(adminDb, `families/${familyId}`);
@@ -179,7 +215,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     }
 
     const container = createSessionContainer(name);
-    const db = createModularFirestoreAdapter(this.testEnv, record.uid, {
+    const db = createModularFirestoreAdapter(this.getTestEnv(), record.uid, {
       email: record.email,
     });
 
@@ -491,7 +527,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     let isActiveMember = false;
     let isAdmin = false;
 
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       const snap = await getDoc(
         doc(adminDb, `families/${familyId}/members/${targetUid}`),
@@ -519,7 +555,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     );
 
     let isSoftDeleted = false;
-    await this.testEnv.withSecurityRulesDisabled(async (context) => {
+    await this.getTestEnv().withSecurityRulesDisabled(async (context) => {
       const adminDb = context.firestore();
       const snap = await getDoc(doc(adminDb, `families/${familyId}`));
       isSoftDeleted = Boolean(snap.exists() && snap.data()?.deletedAt != null);
@@ -529,17 +565,11 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
   }
 
   async cleanup(): Promise<void> {
-    for (const session of this.sessions.values()) {
-      try {
-        session.unmount();
-      } catch {
-        // ignore unmount errors
-      }
+    await this.reset();
+    if (this.testEnv) {
+      await cleanupModularFirestoreAdapters(this.testEnv);
+      await this.testEnv.cleanup();
+      this.testEnv = null;
     }
-    this.sessions.clear();
-    this.members.clear();
-    this.familyIds.clear();
-    this.activeFamilyName = null;
-    cleanupSessionContainers();
   }
 }

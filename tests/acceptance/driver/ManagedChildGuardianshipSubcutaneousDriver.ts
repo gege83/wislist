@@ -1,37 +1,20 @@
 /** Layer 4: Concrete React and Firestore emulator driver for Managed Child Guardianship. */
-import React from "react";
-import {
-  fireEvent,
-  render,
-  waitFor,
-  within,
-  type BoundFunctions,
-} from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  type Firestore,
-} from "firebase/firestore";
-import type { User } from "firebase/auth";
-import { App } from "../../../src/App";
-import { FirebaseProvider } from "../../../src/context/FirebaseProvider";
-import {
-  AuthContext,
-  type AuthContextValue,
-} from "../../../src/context/authContext";
+import { collection, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
 import { normalizeEmail } from "../../../src/lib/auth";
 import { updateChildGuardians } from "../../../src/lib/families";
 import type { FamilyMember, UserProfile } from "../../../src/types";
 import {
   AcceptanceEmulatorEnvironment,
   cleanupSessionContainers,
-  createSessionContainer,
 } from "../harness/acceptanceHarness";
-import { createModularFirestoreAdapter } from "../../helpers/firestore";
+import {
+  closeSettingsDialog,
+  openSettingsDialog,
+  renderAppSession,
+  type AppSessionHandle,
+} from "../harness/subcutaneousSession";
 import type {
   ChildProfileObservation,
   GuardianRejectionObservation,
@@ -47,13 +30,7 @@ interface MemberRecord {
   profile: UserProfile;
 }
 
-interface SessionState extends MemberRecord {
-  container: HTMLDivElement;
-  db: Firestore;
-  user: User;
-  unmount: () => void;
-  queries: BoundFunctions<typeof import("@testing-library/react")>;
-}
+type SessionState = MemberRecord & AppSessionHandle;
 
 export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildGuardianshipDriver {
   private readonly emulator = new AcceptanceEmulatorEnvironment(
@@ -221,74 +198,9 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
     }
 
     const record = this.getMemberRecord(name);
-    const container = createSessionContainer(name);
-    const db = createModularFirestoreAdapter(this.getTestEnv(), record.uid, {
-      email: record.email,
-    });
-
-    const user = {
-      uid: record.uid,
-      email: record.email,
-      displayName: record.name,
-    } as unknown as User;
-
-    let currentProfile = record.profile;
-    const authValue: AuthContextValue = {
-      user,
-      get profile() {
-        return currentProfile;
-      },
-      loading: false,
-      signInWithGoogle: async () => {},
-      signInWithEmail: async () => {},
-      signUpWithEmail: async () => {},
-      signOut: async () => {},
-      updateProfile: async () => {},
-      refreshProfile: async () => {
-        const snap = await getDoc(doc(db, "users", record.uid));
-        if (snap.exists()) {
-          currentProfile = snap.data() as UserProfile;
-        }
-      },
-    };
-
-    const rendered = render(
-      React.createElement(
-        FirebaseProvider,
-        { db, children: null },
-        React.createElement(
-          AuthContext.Provider,
-          { value: authValue },
-          React.createElement(App, null),
-        ),
-      ),
-      { container },
-    );
-
-    const session: SessionState = {
-      ...record,
-      container,
-      db,
-      user,
-      unmount: rendered.unmount,
-      queries: rendered as unknown as BoundFunctions<
-        typeof import("@testing-library/react")
-      >,
-    };
+    const handle = await renderAppSession(this.getTestEnv(), record);
+    const session: SessionState = { ...record, ...handle };
     this.sessions.set(name, session);
-
-    await waitFor(() => {
-      const loadingSpinner = container.querySelector(".loading-screen");
-      if (loadingSpinner) {
-        throw new Error("App is still loading");
-      }
-      const setupCard = container.querySelector(".setup-card");
-      const memberRow = container.querySelector(".member-list .member-row");
-      if (!setupCard && !memberRow) {
-        throw new Error("App shell did not finish loading members");
-      }
-    });
-
     return session;
   }
 
@@ -298,45 +210,6 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
       return existing;
     }
     return this.openFreshSession(name);
-  }
-
-  private async openSettingsDialog(
-    session: SessionState,
-  ): Promise<HTMLElement> {
-    const existingDialog = session.container.querySelector("[role='dialog']");
-    if (existingDialog) {
-      return existingDialog as HTMLElement;
-    }
-
-    const settingsBtn = await session.queries.findByRole("button", {
-      name: "Settings",
-    });
-    fireEvent.click(settingsBtn);
-
-    await waitFor(() => {
-      const dialog = session.container.querySelector("[role='dialog']");
-      if (!dialog) {
-        throw new Error("Family settings dialog did not open");
-      }
-    });
-
-    return session.container.querySelector("[role='dialog']") as HTMLElement;
-  }
-
-  private async closeSettingsDialog(session: SessionState): Promise<void> {
-    const dialog = session.container.querySelector("[role='dialog']");
-    if (!dialog) return;
-
-    const closeBtn = within(dialog as HTMLElement).getByRole("button", {
-      name: "Close",
-    });
-    fireEvent.click(closeBtn);
-
-    await waitFor(() => {
-      if (session.container.querySelector("[role='dialog']")) {
-        throw new Error("Settings dialog did not close");
-      }
-    });
   }
 
   private findChildCardInDialog(
@@ -443,7 +316,7 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
     const session = await this.openFreshSession(actingMember);
 
     if (actor.isAdmin && actor.familyId === familyId) {
-      const dialog = await this.openSettingsDialog(session);
+      const dialog = await openSettingsDialog(session);
       const card = this.findChildCardInDialog(dialog, childName);
       const checkbox = within(card).getByLabelText(
         targetAdultName,
@@ -462,7 +335,7 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
           }
         });
       }
-      await this.closeSettingsDialog(session);
+      await closeSettingsDialog(session);
       return;
     }
 
@@ -530,7 +403,7 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
     const session = await this.openFreshSession(actingMember);
 
     if (actor.isAdmin && actor.familyId === familyId) {
-      const dialog = await this.openSettingsDialog(session);
+      const dialog = await openSettingsDialog(session);
       const card = this.findChildCardInDialog(dialog, childName);
       const checkbox = within(card).getByLabelText(
         targetAdultName,
@@ -539,7 +412,7 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
 
       const alert = await within(dialog).findByRole("alert");
       const error = alert.textContent?.trim();
-      await this.closeSettingsDialog(session);
+      await closeSettingsDialog(session);
       return { rejected: true, error };
     }
 
@@ -657,7 +530,7 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
 
     let displayedGuardianNames: string[] | undefined;
     if (observer.isAdmin && observer.familyId === familyId && existsInFamily) {
-      const dialog = await this.openSettingsDialog(observerSession);
+      const dialog = await openSettingsDialog(observerSession);
       const card = this.findChildCardInDialog(dialog, childName);
       const checkboxes = Array.from(
         card.querySelectorAll("input[type='checkbox']"),
@@ -666,7 +539,7 @@ export class ManagedChildGuardianshipSubcutaneousDriver implements ManagedChildG
         .filter((cb) => cb.checked)
         .map((cb) => cb.closest("label")?.textContent?.trim() ?? "")
         .filter(Boolean);
-      await this.closeSettingsDialog(observerSession);
+      await closeSettingsDialog(observerSession);
     }
 
     return {

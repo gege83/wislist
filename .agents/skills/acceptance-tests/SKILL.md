@@ -16,7 +16,7 @@ Use this skill when adding or changing an acceptance test for a user-visible Wis
 5. Define a narrow Layer 3 driver protocol beside the DSL. The protocol should expose domain-level actions and observations needed by the DSL, not Testing Library or Firestore types.
 6. Implement Layer 4 in `tests/acceptance/driver/`. Prefer the existing subcutaneous React + Firestore emulator approach when the behavior crosses the rendered interface and persistence/rules. Keep UI interaction, Firebase setup, document reads, and mapping to protocol observations in this concrete driver. Use the existing harness rather than initializing a second emulator environment.
 7. Keep each scenario independent: clear emulator state in `beforeEach`, create a fresh driver, and clean up rendered sessions and the rules test environment. Follow the lifecycle pattern in the closest existing acceptance spec.
-8. Run the focused acceptance test with the Firestore emulator available. Then run `npm run typecheck` and `git diff --check`. For a complete acceptance run, use `npm run test:acceptance`.
+8. Run the acceptance tests via `npm run test:acceptance` (or `npm run test:acceptance -- <spec>` for a focused spec; `npm run test:acceptance:local -- <spec>` when an emulator is already running) rather than invoking `npx firebase emulators:exec` directly. Then run `npm run typecheck` and `git diff --check`.
 
 ## Layer boundaries
 

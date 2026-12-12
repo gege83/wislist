@@ -27,7 +27,10 @@ export default tseslint.config(
     },
   },
   {
-    files: ["tests/acceptance/**/*.acceptance.test.ts"],
+    files: [
+      "tests/acceptance/**/*.acceptance.test.ts",
+      "tests/acceptance/prototype/**/*.ts",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -46,7 +49,7 @@ export default tseslint.config(
                 "react-dom/*",
               ],
               message:
-                "Layer 1 acceptance specs must stay technology-agnostic. Move Firebase, React, DOM, and harness details into Layer 4 drivers.",
+                "Layers 1-3 acceptance specs, DSLs, and protocols must stay technology-agnostic. Move Firebase, React, DOM, and harness details into Layer 4 drivers.",
             },
           ],
         },

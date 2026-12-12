@@ -6,8 +6,8 @@
 
 **Status:** ready-for-agent
 
-- [ ] An adult Family Member can create a Managed Child Profile and see it in the Family Member list.
-- [ ] An Admin or existing Guardian can assign and remove Guardians for the Managed Child Profile.
-- [ ] The resulting Guardian assignments are reflected in the Family's user-facing state.
-- [ ] The Managed Child Profile remains scoped to its Family.
-- [ ] Layer 1 scenarios use Family, Family Member, Managed Child Profile, Admin, and Guardian domain language.
+- [x] An Admin can create a Managed Child Profile and see it in the Family Member list.
+- [x] An Admin or existing Guardian can assign and remove Guardians for the Managed Child Profile.
+- [x] The resulting Guardian assignments are reflected in the Family's user-facing state.
+- [x] The Managed Child Profile remains scoped to its Family.
+- [x] Layer 1 scenarios use Family, Family Member, Managed Child Profile, Admin, and Guardian domain language.

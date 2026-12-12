@@ -1,32 +1,18 @@
 /** Layer 4: Concrete React and Firestore emulator driver for Invite Lifecycle. */
-import React from "react";
-import {
-  fireEvent,
-  render,
-  waitFor,
-  within,
-  queries,
-  type BoundFunctions,
-} from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import type { Firestore } from "firebase/firestore";
 import { doc, getDoc, setDoc, Timestamp } from "firebase/firestore";
-import type { User } from "firebase/auth";
-import { App } from "../../../src/App";
-import { FirebaseProvider } from "../../../src/context/FirebaseProvider";
-import {
-  AuthContext,
-  type AuthContextValue,
-} from "../../../src/context/authContext";
 import type { Invite, UserProfile } from "../../../src/types";
 import { normalizeEmail } from "../../../src/lib/auth";
 import { acceptInvite } from "../../../src/lib/families";
 import {
   AcceptanceEmulatorEnvironment,
-  createSessionContainer,
   cleanupSessionContainers,
 } from "../harness/acceptanceHarness";
-import { createModularFirestoreAdapter } from "../../helpers/firestore";
+import {
+  renderAppSession,
+  type AppSessionHandle,
+} from "../harness/subcutaneousSession";
 import type {
   FamilyMembershipObservation,
   InviteLifecycleDriver,
@@ -35,16 +21,10 @@ import type {
   SentInviteObservation,
 } from "../prototype/InviteLifecycleDriver";
 
-interface SessionState {
+interface SessionState extends AppSessionHandle {
   name: string;
   uid: string;
   email: string;
-  container: HTMLDivElement;
-  db: Firestore;
-  user: User;
-  profile: UserProfile;
-  unmount: () => void;
-  queries: BoundFunctions<typeof queries>;
 }
 
 export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver {
@@ -167,72 +147,22 @@ export class InviteLifecycleSubcutaneousDriver implements InviteLifecycleDriver 
       this.sessions.delete(name);
     }
 
-    const container = createSessionContainer(name);
-    const db = createModularFirestoreAdapter(this.getTestEnv(), uid, {
-      email: email.trim(),
-    });
-
-    const user = {
+    const trimmedEmail = email.trim();
+    const handle = await renderAppSession(this.getTestEnv(), {
+      name,
       uid,
-      email,
-      displayName: name,
-    } as unknown as User;
-
-    let currentProfile = initialProfile;
-    const authValue: AuthContextValue = {
-      user,
-      get profile() {
-        return currentProfile;
-      },
-      loading: false,
-      signInWithGoogle: async () => {},
-      signInWithEmail: async () => {},
-      signUpWithEmail: async () => {},
-      signOut: async () => {},
-      updateProfile: async () => {},
-      refreshProfile: async () => {
-        const snap = await getDoc(doc(db, "users", uid));
-        if (snap.exists()) {
-          currentProfile = snap.data() as UserProfile;
-        }
-      },
-    };
-
-    const rendered = render(
-      React.createElement(
-        FirebaseProvider,
-        { db, children: null },
-        React.createElement(
-          AuthContext.Provider,
-          { value: authValue },
-          React.createElement(App, null),
-        ),
-      ),
-      { container },
-    );
+      email: trimmedEmail,
+      profile: initialProfile,
+    });
 
     session = {
       name,
       uid,
-      email,
-      container,
-      db,
-      user,
-      get profile() {
-        return currentProfile;
-      },
-      unmount: rendered.unmount,
-      queries: within(container),
+      email: trimmedEmail,
+      ...handle,
     };
 
     this.sessions.set(name, session);
-
-    // Wait for App to finish initial loading
-    await waitFor(() => {
-      const isLoading = container.querySelector(".loading-container");
-      if (isLoading) throw new Error("App is still loading");
-    });
-
     return session;
   }
 

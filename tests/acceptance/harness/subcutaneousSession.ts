@@ -23,6 +23,7 @@ export interface AppSessionHandle {
   container: HTMLDivElement;
   db: Firestore;
   user: User;
+  readonly profile: UserProfile;
   unmount: () => void;
   queries: BoundFunctions<typeof import("@testing-library/react")>;
 }
@@ -96,6 +97,9 @@ export async function renderAppSession(
     container,
     db,
     user,
+    get profile() {
+      return currentProfile;
+    },
     unmount: rendered.unmount,
     queries: rendered as unknown as BoundFunctions<
       typeof import("@testing-library/react")

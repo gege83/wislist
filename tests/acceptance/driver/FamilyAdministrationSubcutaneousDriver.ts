@@ -1,31 +1,21 @@
 /** Layer 4: Concrete React and Firestore emulator driver for Family Administration. */
-import React from "react";
-import {
-  fireEvent,
-  render,
-  waitFor,
-  within,
-  type BoundFunctions,
-} from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, type Firestore } from "firebase/firestore";
-import type { User } from "firebase/auth";
-import { App } from "../../../src/App";
-import { FirebaseProvider } from "../../../src/context/FirebaseProvider";
-import {
-  AuthContext,
-  type AuthContextValue,
-} from "../../../src/context/authContext";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { normalizeEmail } from "../../../src/lib/auth";
 import { removeFamilyMember, toggleAdminRole } from "../../../src/lib/families";
 import type { UserProfile } from "../../../src/types";
 import {
   AcceptanceEmulatorEnvironment,
   cleanupSessionContainers,
-  createSessionContainer,
 } from "../harness/acceptanceHarness";
-import { createModularFirestoreAdapter } from "../../helpers/firestore";
+import {
+  closeSettingsDialog,
+  openSettingsDialog,
+  renderAppSession,
+  type AppSessionHandle,
+} from "../harness/subcutaneousSession";
 import type {
   FamilyActiveObservation,
   FamilyAdministrationDriver,
@@ -37,16 +27,10 @@ interface MemberRecord {
   name: string;
   uid: string;
   email: string;
-  profile: UserProfile;
+  readonly profile: UserProfile;
 }
 
-interface SessionState extends MemberRecord {
-  container: HTMLDivElement;
-  db: Firestore;
-  user: User;
-  unmount: () => void;
-  queries: BoundFunctions<typeof import("@testing-library/react")>;
-}
+interface SessionState extends MemberRecord, AppSessionHandle {}
 
 export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrationDriver {
   private readonly emulator = new AcceptanceEmulatorEnvironment(
@@ -204,108 +188,10 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
       throw new Error(`Member "${name}" has not been registered`);
     }
 
-    const container = createSessionContainer(name);
-    const db = createModularFirestoreAdapter(this.getTestEnv(), record.uid, {
-      email: record.email,
-    });
-
-    const user = {
-      uid: record.uid,
-      email: record.email,
-      displayName: record.name,
-    } as unknown as User;
-
-    let currentProfile = record.profile;
-    const authValue: AuthContextValue = {
-      user,
-      get profile() {
-        return currentProfile;
-      },
-      loading: false,
-      signInWithGoogle: async () => {},
-      signInWithEmail: async () => {},
-      signUpWithEmail: async () => {},
-      signOut: async () => {},
-      updateProfile: async () => {},
-      refreshProfile: async () => {
-        const snap = await getDoc(doc(db, "users", record.uid));
-        if (snap.exists()) {
-          currentProfile = snap.data() as UserProfile;
-        }
-      },
-    };
-
-    const rendered = render(
-      React.createElement(
-        FirebaseProvider,
-        { db, children: null },
-        React.createElement(
-          AuthContext.Provider,
-          { value: authValue },
-          React.createElement(App, null),
-        ),
-      ),
-      { container },
-    );
-
-    const session: SessionState = {
-      ...record,
-      container,
-      db,
-      user,
-      unmount: rendered.unmount,
-      queries: rendered as unknown as BoundFunctions<
-        typeof import("@testing-library/react")
-      >,
-    };
+    const handle = await renderAppSession(this.getTestEnv(), record);
+    const session: SessionState = { ...record, ...handle };
     this.sessions.set(name, session);
-
-    await waitFor(() => {
-      const loadingSpinner = container.querySelector(".loading-screen");
-      if (loadingSpinner) {
-        throw new Error("App is still loading");
-      }
-      const shell =
-        container.querySelector(".app-shell") ||
-        container.querySelector(".setup-card");
-      if (!shell) {
-        throw new Error("App shell did not render");
-      }
-    });
-
     return session;
-  }
-
-  private async openSettingsDialog(
-    session: SessionState,
-  ): Promise<HTMLElement> {
-    const existingDialog = session.container.querySelector("[role='dialog']");
-    if (existingDialog) {
-      return existingDialog as HTMLElement;
-    }
-
-    const settingsBtn = await session.queries.findByRole("button", {
-      name: "Settings",
-    });
-    fireEvent.click(settingsBtn);
-
-    await waitFor(() => {
-      const dialog = session.container.querySelector("[role='dialog']");
-      if (!dialog) {
-        throw new Error("Family settings dialog did not open");
-      }
-    });
-
-    return session.container.querySelector("[role='dialog']") as HTMLElement;
-  }
-
-  private async closeSettingsDialog(session: SessionState): Promise<void> {
-    const closeBtn = session.container.querySelector(
-      ".modal-close",
-    ) as HTMLButtonElement | null;
-    if (closeBtn) {
-      fireEvent.click(closeBtn);
-    }
   }
 
   private findMemberRowInDialog(
@@ -330,7 +216,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     targetMember: string,
   ): Promise<void> {
     const session = await this.ensureSession(actingAdmin);
-    const dialog = await this.openSettingsDialog(session);
+    const dialog = await openSettingsDialog(session);
     const row = this.findMemberRowInDialog(dialog, targetMember);
 
     const makeAdminBtn = within(row).getByRole("button", {
@@ -348,7 +234,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
 
   async demoteAdmin(actingAdmin: string, targetMember: string): Promise<void> {
     const session = await this.ensureSession(actingAdmin);
-    const dialog = await this.openSettingsDialog(session);
+    const dialog = await openSettingsDialog(session);
     const row = this.findMemberRowInDialog(dialog, targetMember);
 
     const demoteBtn = within(row).getByRole("button", {
@@ -366,7 +252,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
 
   async removeMember(actingAdmin: string, targetMember: string): Promise<void> {
     const session = await this.ensureSession(actingAdmin);
-    const dialog = await this.openSettingsDialog(session);
+    const dialog = await openSettingsDialog(session);
     const row = this.findMemberRowInDialog(dialog, targetMember);
 
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -413,7 +299,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     targetMember: string,
   ): Promise<LastAdminRejectionObservation> {
     const session = await this.ensureSession(actingAdmin);
-    const dialog = await this.openSettingsDialog(session);
+    const dialog = await openSettingsDialog(session);
     const row = this.findMemberRowInDialog(dialog, targetMember);
 
     const demoteBtn = within(row).getByRole("button", {
@@ -421,7 +307,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     }) as HTMLButtonElement;
     const uiDisabled = demoteBtn.disabled;
     const uiReason = demoteBtn.getAttribute("title") ?? undefined;
-    await this.closeSettingsDialog(session);
+    await closeSettingsDialog(session);
 
     const familyId = this.getFamilyId(this.activeFamilyName!);
     const targetUid = this.getMemberUid(targetMember);
@@ -446,7 +332,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     targetMember: string,
   ): Promise<LastAdminRejectionObservation> {
     const session = await this.ensureSession(actingAdmin);
-    const dialog = await this.openSettingsDialog(session);
+    const dialog = await openSettingsDialog(session);
     const row = this.findMemberRowInDialog(dialog, targetMember);
 
     const removeBtn = within(row).getByRole("button", {
@@ -454,7 +340,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
     }) as HTMLButtonElement;
     const uiDisabled = removeBtn.disabled;
     const uiReason = removeBtn.getAttribute("title") ?? undefined;
-    await this.closeSettingsDialog(session);
+    await closeSettingsDialog(session);
 
     const familyId = this.getFamilyId(this.activeFamilyName!);
     const targetUid = this.getMemberUid(targetMember);
@@ -470,7 +356,7 @@ export class FamilyAdministrationSubcutaneousDriver implements FamilyAdministrat
 
   async softDeleteFamily(actingAdmin: string): Promise<void> {
     const session = await this.ensureSession(actingAdmin);
-    const dialog = await this.openSettingsDialog(session);
+    const dialog = await openSettingsDialog(session);
 
     const deleteBtn = within(dialog).getByRole("button", {
       name: "Delete family",

@@ -1,23 +1,6 @@
-import React from "react";
-import {
-  fireEvent,
-  render,
-  within,
-  waitFor,
-  queries,
-  type BoundFunctions,
-} from "@testing-library/react";
+import { fireEvent, waitFor } from "@testing-library/react";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import type { Firestore } from "firebase/firestore";
 import { doc, setDoc } from "firebase/firestore";
-import type { User } from "firebase/auth";
-import { App } from "../../../src/App";
-import { FirebaseProvider } from "../../../src/context/FirebaseProvider";
-import {
-  AuthContext,
-  type AuthContextValue,
-} from "../../../src/context/authContext";
-import type { UserProfile } from "../../../src/types";
 import {
   type WishlistDriver,
   type MemberSessionDriver,
@@ -43,81 +26,12 @@ import {
 } from "../../../src/lib/giftIdeas";
 import {
   AcceptanceEmulatorEnvironment,
-  createSessionContainer,
+  cleanupSessionContainers,
 } from "../harness/acceptanceHarness";
-import { createModularFirestoreAdapter } from "../../helpers/firestore";
-
-export class SubcutaneousSession {
-  public readonly container: HTMLDivElement;
-  public readonly queries: BoundFunctions<typeof queries>;
-  public readonly db: Firestore;
-  public readonly user: User;
-  public readonly profile: UserProfile;
-  private unmountFn: () => void;
-
-  constructor(
-    public readonly name: string,
-    public readonly familyId: string,
-    testEnv: RulesTestEnvironment,
-  ) {
-    const uid = name.toLowerCase().replace(/[^a-z0-9]/g, "-");
-    const email = `${uid}@example.com`;
-
-    this.user = {
-      uid,
-      email,
-      displayName: name,
-    } as unknown as User;
-
-    this.profile = {
-      displayName: name,
-      email,
-      normalizedEmail: email,
-      createdAt: new Date().toISOString(),
-      lastSelectedFamilyId: familyId,
-    };
-
-    this.db = createModularFirestoreAdapter(testEnv, uid, { email });
-    this.container = createSessionContainer(name);
-
-    const authValue: AuthContextValue = {
-      user: this.user,
-      profile: this.profile,
-      loading: false,
-      signInWithGoogle: async () => {},
-      signInWithEmail: async () => {},
-      signUpWithEmail: async () => {},
-      signOut: async () => {},
-      updateProfile: async () => {},
-      refreshProfile: async () => {},
-    };
-
-    const rendered = render(
-      React.createElement(
-        FirebaseProvider,
-        { db: this.db, children: null },
-        React.createElement(
-          AuthContext.Provider,
-          { value: authValue },
-          React.createElement(App, null),
-        ),
-      ),
-      { container: this.container },
-    );
-
-    this.unmountFn = rendered.unmount;
-    this.queries = within(this.container);
-  }
-
-  public teardown(): void {
-    try {
-      this.unmountFn();
-    } catch {
-      // ignore unmount errors
-    }
-    this.container.remove();
-  }
-}
+import {
+  renderAppSession,
+  type AppSessionHandle,
+} from "../harness/subcutaneousSession";
 
 export class SubcutaneousDriver implements WishlistDriver {
   private readonly emulator = new AcceptanceEmulatorEnvironment(
@@ -125,7 +39,7 @@ export class SubcutaneousDriver implements WishlistDriver {
   );
   private familyIds = new Map<string, string>();
   private memberUids = new Map<string, string>();
-  private sessions = new Map<string, SubcutaneousSession>();
+  private sessions = new Map<string, AppSessionHandle>();
 
   private getTestEnv(): RulesTestEnvironment {
     return this.emulator.getTestEnv();
@@ -137,11 +51,16 @@ export class SubcutaneousDriver implements WishlistDriver {
 
   async reset(): Promise<void> {
     for (const session of this.sessions.values()) {
-      session.teardown();
+      try {
+        session.unmount();
+      } catch {
+        // ignore unmount errors
+      }
     }
     this.sessions.clear();
     this.familyIds.clear();
     this.memberUids.clear();
+    cleanupSessionContainers();
     await this.emulator.clearFirestore();
   }
 
@@ -244,11 +163,19 @@ export class SubcutaneousDriver implements WishlistDriver {
 
     let session = this.sessions.get(memberName);
     if (!session) {
-      session = new SubcutaneousSession(
-        memberName,
-        familyId,
-        this.getTestEnv(),
-      );
+      const email = `${memberUid}@example.com`;
+      session = await renderAppSession(this.getTestEnv(), {
+        name: memberName,
+        uid: memberUid,
+        email,
+        profile: {
+          displayName: memberName,
+          email,
+          normalizedEmail: email,
+          createdAt: new Date().toISOString(),
+          lastSelectedFamilyId: familyId,
+        },
+      });
       this.sessions.set(memberName, session);
     }
 

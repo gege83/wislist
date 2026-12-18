@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A Guardian can create, edit, and delete a Managed Child's Wish.
-- [ ] A Guardian can see both the Managed Child's visible Wishes and hidden Gift Ideas.
-- [ ] Another eligible adult Family Member can add a hidden Gift Idea for the Managed Child.
-- [ ] The Managed Child cannot see Gift Ideas or Claims targeting them, and their visible Wish view does not reveal Claim status.
-- [ ] Relevant Wish and Gift Idea changes appear in the Guardian's view without refreshing where realtime behavior is promised.
+- [x] A Guardian can create, edit, and delete a Managed Child's Wish.
+- [x] A Guardian can see both the Managed Child's visible Wishes and hidden Gift Ideas.
+- [x] Another eligible adult Family Member can add a hidden Gift Idea for the Managed Child.
+- [x] The Managed Child cannot see Gift Ideas or Claims targeting them, and their visible Wish view does not reveal Claim status.
+- [x] Relevant Wish and Gift Idea changes appear in the Guardian's view without refreshing where realtime behavior is promised.

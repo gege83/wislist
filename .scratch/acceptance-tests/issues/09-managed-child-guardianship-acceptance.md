@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] An Admin can create a Managed Child Profile and see it in the Family Member list.
 - [x] An Admin or existing Guardian can assign and remove Guardians for the Managed Child Profile.

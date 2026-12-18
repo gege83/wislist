@@ -1,4 +1,5 @@
 import React from "react";
+import { vi } from "vitest";
 import {
   fireEvent,
   render,
@@ -146,4 +147,35 @@ export async function closeSettingsDialog(
       throw new Error("Settings dialog did not close");
     }
   });
+}
+
+/**
+ * Runs a UI action while stubbing `window.confirm` to return `true`.
+ * In jsdom, `window.confirm` returns `undefined` (falsy) unless stubbed,
+ * which silently aborts delete handlers in `App.tsx`.
+ */
+export function withWindowConfirmAccepted(action: () => void): void {
+  const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    action();
+  } finally {
+    confirmSpy.mockRestore();
+  }
+}
+
+/**
+ * Sets the "Unclaimed only" filter checkbox to the requested state.
+ * `App.tsx` enables this filter by default when selecting another member,
+ * so claiming an item hides its row unless the filter is disabled.
+ */
+export function setUnclaimedOnlyFilter(
+  session: Pick<AppSessionHandle, "queries">,
+  enabled: boolean,
+): void {
+  const filter = session.queries.queryByRole("checkbox", {
+    name: "Unclaimed only",
+  }) as HTMLInputElement | null;
+  if (filter && filter.checked !== enabled) {
+    fireEvent.click(filter);
+  }
 }

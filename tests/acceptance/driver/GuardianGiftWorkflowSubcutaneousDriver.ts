@@ -1,5 +1,4 @@
 /** Layer 4: Concrete React and Firestore emulator driver for Guardian Gift Workflow. */
-import { vi } from "vitest";
 import { fireEvent, waitFor, within } from "@testing-library/react";
 import type { RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import {
@@ -21,6 +20,8 @@ import {
 } from "../harness/acceptanceHarness";
 import {
   renderAppSession,
+  setUnclaimedOnlyFilter,
+  withWindowConfirmAccepted,
   type AppSessionHandle,
 } from "../harness/subcutaneousSession";
 import type {
@@ -425,12 +426,9 @@ export class GuardianGiftWorkflowSubcutaneousDriver implements GuardianGiftWorkf
 
     const wishRow = this.findRowInPanel(session, "#wishes", wishTitle);
     const deleteBtn = within(wishRow).getByTitle("Delete wish");
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
-    try {
+    withWindowConfirmAccepted(() => {
       fireEvent.click(deleteBtn);
-    } finally {
-      confirmSpy.mockRestore();
-    }
+    });
 
     await waitFor(() => {
       const wishesPanel = session.container.querySelector("#wishes");
@@ -494,7 +492,7 @@ export class GuardianGiftWorkflowSubcutaneousDriver implements GuardianGiftWorkf
   ): Promise<void> {
     const session = await this.ensureSession(memberName);
     await this.ensureChildSelected(session, childName);
-    await this.setUnclaimedOnlyFilter(session, false);
+    setUnclaimedOnlyFilter(session, false);
 
     const wishRow = this.findRowInPanel(session, "#wishes", wishTitle);
     const claimBtn = within(wishRow).getByRole("button", { name: "Claim" });
@@ -516,7 +514,7 @@ export class GuardianGiftWorkflowSubcutaneousDriver implements GuardianGiftWorkf
   ): Promise<void> {
     const session = await this.ensureSession(memberName);
     await this.ensureChildSelected(session, childName);
-    await this.setUnclaimedOnlyFilter(session, false);
+    setUnclaimedOnlyFilter(session, false);
 
     const ideaRow = this.findRowInPanel(session, ".secret-panel", ideaTitle);
     const claimBtn = within(ideaRow).getByRole("button", { name: "Claim" });
@@ -532,18 +530,6 @@ export class GuardianGiftWorkflowSubcutaneousDriver implements GuardianGiftWorkf
         throw new Error(`Gift idea "${ideaTitle}" was not claimed`);
       }
     });
-  }
-
-  private async setUnclaimedOnlyFilter(
-    session: SessionState,
-    enabled: boolean,
-  ): Promise<void> {
-    const filter = session.queries.queryByRole("checkbox", {
-      name: "Unclaimed only",
-    }) as HTMLInputElement | null;
-    if (filter && filter.checked !== enabled) {
-      fireEvent.click(filter);
-    }
   }
 
   private findRowInPanel(
@@ -598,7 +584,7 @@ export class GuardianGiftWorkflowSubcutaneousDriver implements GuardianGiftWorkf
     await this.ensureChildSelected(session, childName);
 
     if (options?.includeClaimed) {
-      await this.setUnclaimedOnlyFilter(session, false);
+      setUnclaimedOnlyFilter(session, false);
     }
 
     if (options?.waitForTitle) {
@@ -634,7 +620,7 @@ export class GuardianGiftWorkflowSubcutaneousDriver implements GuardianGiftWorkf
     await this.ensureChildSelected(session, childName);
 
     if (options?.includeClaimed) {
-      await this.setUnclaimedOnlyFilter(session, false);
+      setUnclaimedOnlyFilter(session, false);
     }
 
     if (options?.waitForTitle) {

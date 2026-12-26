@@ -34,6 +34,6 @@ The DSL may use test assertions against protocol observations. The concrete driv
 
 - Acceptance specs use Vitest and are included by `vitest.acceptance.config.ts`.
 - `tests/acceptance/harness/acceptanceHarness.ts` initializes the rules test environment and provides session containers.
-- `tests/acceptance/driver/SubcutaneousDriver.ts` and `tests/acceptance/prototype/dsl.ts` are the reference implementation for surprise privacy scenarios; newer feature suites follow the `<Feature>Driver.ts` / `<Feature>Dsl.ts` / `<Feature>SubcutaneousDriver.ts` pattern using `tests/acceptance/harness/subcutaneousSession.ts`.
+- `tests/acceptance/driver/SubcutaneousDriver.ts` and `tests/acceptance/prototype/dsl.ts` are the reference implementation for surprise privacy scenarios; newer feature suites follow the `<Feature>Driver.ts` / `<Feature>Dsl.ts` / `<Feature>SubcutaneousDriver.ts` pattern using `tests/acceptance/harness/subcutaneousSession.ts` (which also exports `setUnclaimedOnlyFilter` for scenarios observing claimed Wishes, Gift Ideas, or Claim conflicts in the Family view).
 - The Firebase rules emulator must be reachable for emulator-backed acceptance tests. `npm run test:acceptance` starts it through Firebase CLI; `npm run test:acceptance:local -- <spec>` expects an emulator already running.
 - Name tests after observable user outcomes and make each assertion distinguish success from a meaningful failure. Keep each scenario single-responsibility so failures pinpoint the exact invariant that regressed.

@@ -27,7 +27,7 @@ An operational Dave Farley 4-layer acceptance testing framework located in `test
 - [Managed Child Profiles and Guardians](issues/09-managed-child-guardianship-acceptance.md): Covers creating Managed Child Profiles and assigning or removing Guardians.
 - [Guardian Gift Workflow](issues/10-guardian-gift-workflow-acceptance.md): Covers Guardian Wish management, Gift Ideas, Surprise Privacy, and relevant live updates.
 - [Adult Wish Lifecycle](issues/11-adult-wish-lifecycle-acceptance.md): Covers creating, editing, and deleting adult Family Members' Wishes and observing relevant live changes.
-- [Wish Visibility Across Families](issues/12-family-wish-visibility-acceptance.md): Covers default and selected Family visibility, realtime Wish updates, and the offline indicator.
+- [Wish Visibility Across Families](issues/12-family-wish-visibility-acceptance.md): Covers single-family Wish visibility isolation, realtime Wish updates, and the offline indicator (reconciled with single-family Wish model).
 - [Claims and My Claims](issues/13-claims-and-my-claims-acceptance.md): Covers claim tracking, unclaiming, deleted Wishes, realtime Claim updates, and visible conflict feedback.
 - [Complete Hungarian Interface Coverage](issues/14-hungarian-interface-coverage.md): Covers full string inventory, language preference lifecycle, and locale formatting.
 

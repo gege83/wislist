@@ -40,6 +40,23 @@ export default tseslint.config(
     },
   },
   {
+    files: ["src/components/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/lib/firebase", "../lib/firebase"],
+              message:
+                "Components must use useFirestore() from src/context/firebaseContext instead of importing from lib/firebase.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["tests/acceptance/**/*.acceptance.test.ts"],
     rules: {
       "no-restricted-imports": [

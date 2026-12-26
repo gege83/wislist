@@ -6,8 +6,8 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A Wish created in a Family is visible to Family Members in that Family and not visible to Family Members in other Families (even when the Recipient belongs to both).
-- [ ] Wish changes appear in the relevant Family view without refreshing where realtime behavior is promised.
-- [ ] When network connectivity is lost, the Family view shows the offline indicator that explains realtime sync is paused.
+- [x] A Wish created in a Family is visible to Family Members in that Family and not visible to Family Members in other Families (even when the Recipient belongs to both).
+- [x] Wish changes appear in the relevant Family view without refreshing where realtime behavior is promised.
+- [x] When network connectivity is lost, the Family view shows the offline indicator that explains realtime sync is paused.

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { doc, getDoc } from "firebase/firestore";
 import { CheckCircle2, AlertCircle, Gift, ArrowLeft } from "lucide-react";
-import { db } from "../lib/firebase";
+import { useFirestore } from "../context/firebaseContext";
 import { useAuth } from "../context/authContext";
 import { unclaimItem, subscribeMyClaims } from "../lib/claims";
 import { Claim, Wish, GiftIdea } from "../types";
@@ -23,6 +23,7 @@ interface MyClaimsScreenProps {
 export function MyClaimsScreen({ onBack }: MyClaimsScreenProps) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const db = useFirestore();
   const [claimedItems, setClaimedItems] = useState<ClaimWithTarget[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -95,19 +96,20 @@ export function MyClaimsScreen({ onBack }: MyClaimsScreenProps) {
           setLoading(false);
         }
       },
+      db,
     );
 
     return () => {
       active = false;
       unsub();
     };
-  }, [t, user]);
+  }, [db, t, user]);
 
   const handleUnclaim = async (claimId: string) => {
     if (!user) return;
     setUnclaimingId(claimId);
     try {
-      await unclaimItem(claimId, user);
+      await unclaimItem(claimId, user, db);
       setClaimedItems((prev) =>
         prev.filter((item) => item.claim.id !== claimId),
       );

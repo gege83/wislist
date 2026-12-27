@@ -10,9 +10,15 @@ import {
 } from "../harness/acceptanceHarness";
 import {
   renderAppSession,
-  withWindowConfirmAccepted,
   type AppSessionHandle,
 } from "../harness/subcutaneousSession";
+import {
+  createWishInSession,
+  deleteWishInSession,
+  editWishInSession,
+  ensureMyWishesOpen,
+  readWishRowsFromContainer,
+} from "./wishSessionHelpers";
 import type {
   AdultWishInput,
   AdultWishLifecycleDriver,
@@ -191,20 +197,90 @@ export class AdultWishLifecycleSubcutaneousDriver implements AdultWishLifecycleD
     });
   }
 
-  private async ensureMyWishesOpen(session: SessionState): Promise<void> {
-    const heading = session.container.querySelector("header.topbar h1");
-    if (heading?.textContent === "My wishes") {
-      return;
+  async openMyWishes(memberName: string, familyName: string): Promise<void> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(memberName);
+    await ensureMyWishesOpen(session);
+  }
+
+  async openMemberWishesInFamilyView(
+    observerName: string,
+    familyName: string,
+    recipientName: string,
+  ): Promise<void> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(observerName);
+    await this.ensureMemberSelectedInFamilyView(session, recipientName);
+  }
+
+  async createWish(
+    memberName: string,
+    familyName: string,
+    wish: AdultWishInput,
+  ): Promise<void> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(memberName);
+    await createWishInSession(session, wish);
+  }
+
+  async editWish(
+    memberName: string,
+    familyName: string,
+    currentTitle: string,
+    updates: AdultWishInput,
+  ): Promise<void> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(memberName);
+    await editWishInSession(session, currentTitle, updates);
+  }
+
+  async deleteWish(
+    memberName: string,
+    familyName: string,
+    wishTitle: string,
+  ): Promise<void> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(memberName);
+    await deleteWishInSession(session, wishTitle);
+  }
+
+  private async observeWishes(
+    session: SessionState,
+    rootSelector: string,
+    options?: { waitForTitle?: string; waitForAbsentTitle?: string },
+  ): Promise<AdultWishObservation[]> {
+    if (options?.waitForTitle) {
+      const target = options.waitForTitle;
+      await waitFor(() => {
+        const rows = readWishRowsFromContainer(session.container, rootSelector);
+        if (!rows.some((r) => r.title === target)) {
+          throw new Error(`Waiting for wish "${target}" to appear`);
+        }
+      });
     }
 
-    const myWishesBtn = await session.queries.findByRole("button", {
-      name: "My wishes",
-    });
-    fireEvent.click(myWishesBtn);
+    if (options?.waitForAbsentTitle) {
+      const target = options.waitForAbsentTitle;
+      await waitFor(() => {
+        const rows = readWishRowsFromContainer(session.container, rootSelector);
+        if (rows.some((r) => r.title === target)) {
+          throw new Error(`Waiting for wish "${target}" to disappear`);
+        }
+      });
+    }
 
-    await session.queries.findByRole("heading", {
-      name: "My wishes",
-    });
+    return readWishRowsFromContainer(session.container, rootSelector);
+  }
+
+  async getVisibleMyWishes(
+    memberName: string,
+    familyName: string,
+    options?: { waitForTitle?: string; waitForAbsentTitle?: string },
+  ): Promise<AdultWishObservation[]> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(memberName);
+    await ensureMyWishesOpen(session);
+    return this.observeWishes(session, ".wish-list", options);
   }
 
   private async ensureMemberSelectedInFamilyView(
@@ -247,220 +323,6 @@ export class AdultWishLifecycleSubcutaneousDriver implements AdultWishLifecycleD
         throw new Error("Wishes are still loading");
       }
     });
-  }
-
-  async openMyWishes(memberName: string, familyName: string): Promise<void> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(memberName);
-    await this.ensureMyWishesOpen(session);
-  }
-
-  async openMemberWishesInFamilyView(
-    observerName: string,
-    familyName: string,
-    recipientName: string,
-  ): Promise<void> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(observerName);
-    await this.ensureMemberSelectedInFamilyView(session, recipientName);
-  }
-
-  async createWish(
-    memberName: string,
-    familyName: string,
-    wish: AdultWishInput,
-  ): Promise<void> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(memberName);
-    await this.ensureMyWishesOpen(session);
-
-    const newWishBtn = await session.queries.findByRole("button", {
-      name: "New wish",
-    });
-    fireEvent.click(newWishBtn);
-
-    const dialog = await session.queries.findByRole("dialog");
-    const titleInput = dialog.querySelector(
-      "#wish-title-input",
-    ) as HTMLInputElement;
-    const descInput = dialog.querySelector(
-      "#wish-desc-input",
-    ) as HTMLTextAreaElement;
-
-    fireEvent.change(titleInput, { target: { value: wish.title } });
-    if (wish.description !== undefined) {
-      fireEvent.change(descInput, { target: { value: wish.description } });
-    }
-
-    const submitBtn = within(dialog).getByRole("button", {
-      name: "Add a wish",
-    });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      if (session.container.querySelector("[role='dialog']")) {
-        throw new Error("Wish modal did not close");
-      }
-      const rows = this.readRowsFromContainer(session.container, ".wish-list");
-      if (!rows.some((r) => r.title === wish.title)) {
-        throw new Error(`Wish "${wish.title}" did not appear`);
-      }
-    });
-  }
-
-  async editWish(
-    memberName: string,
-    familyName: string,
-    currentTitle: string,
-    updates: AdultWishInput,
-  ): Promise<void> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(memberName);
-    await this.ensureMyWishesOpen(session);
-
-    const wishRow = this.findRowInContainer(
-      session.container,
-      ".wish-list",
-      currentTitle,
-    );
-    const editBtn = within(wishRow).getByTitle("Edit wish");
-    fireEvent.click(editBtn);
-
-    const dialog = await session.queries.findByRole("dialog");
-    const titleInput = dialog.querySelector(
-      "#wish-title-input",
-    ) as HTMLInputElement;
-    const descInput = dialog.querySelector(
-      "#wish-desc-input",
-    ) as HTMLTextAreaElement;
-
-    fireEvent.change(titleInput, { target: { value: updates.title } });
-    if (updates.description !== undefined) {
-      fireEvent.change(descInput, { target: { value: updates.description } });
-    }
-
-    const saveBtn = within(dialog).getByRole("button", {
-      name: "Save changes",
-    });
-    fireEvent.click(saveBtn);
-
-    await waitFor(() => {
-      if (session.container.querySelector("[role='dialog']")) {
-        throw new Error("Edit wish modal did not close");
-      }
-      const rows = this.readRowsFromContainer(session.container, ".wish-list");
-      if (!rows.some((r) => r.title === updates.title)) {
-        throw new Error(`Updated wish "${updates.title}" did not appear`);
-      }
-    });
-  }
-
-  async deleteWish(
-    memberName: string,
-    familyName: string,
-    wishTitle: string,
-  ): Promise<void> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(memberName);
-    await this.ensureMyWishesOpen(session);
-
-    const wishRow = this.findRowInContainer(
-      session.container,
-      ".wish-list",
-      wishTitle,
-    );
-    const deleteBtn = within(wishRow).getByTitle("Delete wish");
-    withWindowConfirmAccepted(() => {
-      fireEvent.click(deleteBtn);
-    });
-
-    await waitFor(() => {
-      const rows = this.readRowsFromContainer(session.container, ".wish-list");
-      if (rows.some((r) => r.title === wishTitle)) {
-        throw new Error(`Wish "${wishTitle}" was not deleted`);
-      }
-    });
-  }
-
-  private findRowInContainer(
-    container: HTMLElement,
-    rootSelector: string,
-    title: string,
-  ): HTMLElement {
-    const root = container.querySelector(rootSelector);
-    if (!root) {
-      throw new Error(`Wish container "${rootSelector}" not found`);
-    }
-    const rows = Array.from(root.querySelectorAll("article.wish-row"));
-    const match = rows.find((row) => row.textContent?.includes(title));
-    if (!match) {
-      throw new Error(
-        `Wish row with title "${title}" not found in "${rootSelector}"`,
-      );
-    }
-    return match as HTMLElement;
-  }
-
-  private readRowsFromContainer(
-    container: HTMLElement,
-    rootSelector: string,
-  ): AdultWishObservation[] {
-    const root = container.querySelector(rootSelector);
-    if (!root) return [];
-    const rows = Array.from(root.querySelectorAll("article.wish-row"));
-    return rows.map((row) => {
-      const titleEl = row.querySelector("div > span");
-      const descEl = row.querySelector("p.wish-desc");
-      return {
-        title: titleEl?.textContent?.trim() ?? "",
-        description: descEl?.textContent?.trim() || undefined,
-      };
-    });
-  }
-
-  private async observeWishes(
-    session: SessionState,
-    rootSelector: string,
-    options?: { waitForTitle?: string; waitForAbsentTitle?: string },
-  ): Promise<AdultWishObservation[]> {
-    if (options?.waitForTitle) {
-      const target = options.waitForTitle;
-      await waitFor(() => {
-        const rows = this.readRowsFromContainer(
-          session.container,
-          rootSelector,
-        );
-        if (!rows.some((r) => r.title === target)) {
-          throw new Error(`Waiting for wish "${target}" to appear`);
-        }
-      });
-    }
-
-    if (options?.waitForAbsentTitle) {
-      const target = options.waitForAbsentTitle;
-      await waitFor(() => {
-        const rows = this.readRowsFromContainer(
-          session.container,
-          rootSelector,
-        );
-        if (rows.some((r) => r.title === target)) {
-          throw new Error(`Waiting for wish "${target}" to disappear`);
-        }
-      });
-    }
-
-    return this.readRowsFromContainer(session.container, rootSelector);
-  }
-
-  async getVisibleMyWishes(
-    memberName: string,
-    familyName: string,
-    options?: { waitForTitle?: string; waitForAbsentTitle?: string },
-  ): Promise<AdultWishObservation[]> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(memberName);
-    await this.ensureMyWishesOpen(session);
-    return this.observeWishes(session, ".wish-list", options);
   }
 
   async getVisibleMemberWishesInFamilyView(

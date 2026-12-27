@@ -20,9 +20,14 @@ import {
 import {
   renderAppSession,
   setUnclaimedOnlyFilter,
-  withWindowConfirmAccepted,
   type AppSessionHandle,
 } from "../harness/subcutaneousSession";
+import {
+  createWishInSession,
+  deleteWishInSession,
+  findWishRowInContainer,
+  readWishRowsFromContainer,
+} from "./wishSessionHelpers";
 import type {
   ClaimTargetInput,
   ClaimsAndMyClaimsDriver,
@@ -203,20 +208,24 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
     });
   }
 
-  private async ensureMyWishesOpen(session: SessionState): Promise<void> {
-    const heading = session.container.querySelector("header.topbar h1");
-    if (heading?.textContent === "My wishes") {
-      return;
-    }
+  async createWish(
+    memberName: string,
+    familyName: string,
+    wish: ClaimTargetInput,
+  ): Promise<void> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(memberName);
+    await createWishInSession(session, wish);
+  }
 
-    const myWishesBtn = await session.queries.findByRole("button", {
-      name: "My wishes",
-    });
-    fireEvent.click(myWishesBtn);
-
-    await session.queries.findByRole("heading", {
-      name: "My wishes",
-    });
+  async deleteWish(
+    memberName: string,
+    familyName: string,
+    wishTitle: string,
+  ): Promise<void> {
+    this.getFamilyId(familyName);
+    const session = await this.ensureSession(memberName);
+    await deleteWishInSession(session, wishTitle);
   }
 
   private async ensureMyClaimsOpen(session: SessionState): Promise<void> {
@@ -299,77 +308,6 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
     await this.ensureMyClaimsOpen(session);
   }
 
-  async createWish(
-    memberName: string,
-    familyName: string,
-    wish: ClaimTargetInput,
-  ): Promise<void> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(memberName);
-    await this.ensureMyWishesOpen(session);
-
-    const newWishBtn = await session.queries.findByRole("button", {
-      name: "New wish",
-    });
-    fireEvent.click(newWishBtn);
-
-    const dialog = await session.queries.findByRole("dialog");
-    const titleInput = dialog.querySelector(
-      "#wish-title-input",
-    ) as HTMLInputElement;
-    const descInput = dialog.querySelector(
-      "#wish-desc-input",
-    ) as HTMLTextAreaElement;
-
-    fireEvent.change(titleInput, { target: { value: wish.title } });
-    if (wish.description !== undefined) {
-      fireEvent.change(descInput, { target: { value: wish.description } });
-    }
-
-    const submitBtn = within(dialog).getByRole("button", {
-      name: "Add a wish",
-    });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      if (session.container.querySelector("[role='dialog']")) {
-        throw new Error("Wish modal did not close");
-      }
-      const rows = this.readWishListTitles(session.container, ".wish-list");
-      if (!rows.includes(wish.title)) {
-        throw new Error(`Wish "${wish.title}" did not appear`);
-      }
-    });
-  }
-
-  async deleteWish(
-    memberName: string,
-    familyName: string,
-    wishTitle: string,
-  ): Promise<void> {
-    this.getFamilyId(familyName);
-    const session = await this.ensureSession(memberName);
-    await this.ensureMyWishesOpen(session);
-
-    const wishRow = this.findRowByTitle(
-      session.container,
-      ".wish-list",
-      wishTitle,
-    );
-    const deleteBtn = within(wishRow).getByTitle("Delete wish");
-
-    await withWindowConfirmAccepted(() => {
-      fireEvent.click(deleteBtn);
-    });
-
-    await waitFor(() => {
-      const titles = this.readWishListTitles(session.container, ".wish-list");
-      if (titles.includes(wishTitle)) {
-        throw new Error(`Wish "${wishTitle}" still visible after delete`);
-      }
-    });
-  }
-
   async addGiftIdea(
     memberName: string,
     familyName: string,
@@ -407,11 +345,11 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
       if (session.container.querySelector("[role='dialog']")) {
         throw new Error("Gift idea modal did not close");
       }
-      const rows = this.readWishListTitles(
+      const rows = readWishRowsFromContainer(
         session.container,
         ".secret-panel .wish-list",
       );
-      if (!rows.includes(idea.title)) {
+      if (!rows.some((r) => r.title === idea.title)) {
         throw new Error(`Gift idea "${idea.title}" did not appear`);
       }
     });
@@ -428,7 +366,11 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
     await this.ensureMemberSelectedInFamilyView(session, recipientName);
 
     const wishRow = await waitFor(() =>
-      this.findRowByTitle(session.container, "#wishes .wish-list", wishTitle),
+      findWishRowInContainer(
+        session.container,
+        "#wishes .wish-list",
+        wishTitle,
+      ),
     );
     const claimBtn = within(wishRow).getByRole("button", { name: "Claim" });
     fireEvent.click(claimBtn);
@@ -456,7 +398,11 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
     await this.ensureMemberSelectedInFamilyView(session, recipientName);
 
     const wishRow = await waitFor(() =>
-      this.findRowByTitle(session.container, "#wishes .wish-list", wishTitle),
+      findWishRowInContainer(
+        session.container,
+        "#wishes .wish-list",
+        wishTitle,
+      ),
     );
     const unclaimBtn = within(wishRow).getByRole("button", { name: "Unclaim" });
     fireEvent.click(unclaimBtn);
@@ -484,7 +430,7 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
     await this.ensureMemberSelectedInFamilyView(session, recipientName);
 
     const ideaRow = await waitFor(() =>
-      this.findRowByTitle(
+      findWishRowInContainer(
         session.container,
         ".secret-panel .wish-list",
         ideaTitle,
@@ -537,12 +483,12 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
       }
     });
 
-    const firstRow = this.findRowByTitle(
+    const firstRow = findWishRowInContainer(
       firstSession.container,
       "#wishes .wish-list",
       wishTitle,
     );
-    const secondRow = this.findRowByTitle(
+    const secondRow = findWishRowInContainer(
       secondSession.container,
       "#wishes .wish-list",
       wishTitle,
@@ -815,39 +761,6 @@ export class ClaimsAndMyClaimsSubcutaneousDriver implements ClaimsAndMyClaimsDri
     }
 
     return this.readClaimTargetsFromSection(container, listSelector);
-  }
-
-  private readWishListTitles(
-    container: HTMLElement,
-    listSelector: string,
-  ): string[] {
-    const list = container.querySelector(listSelector);
-    if (!list) return [];
-    return Array.from(list.querySelectorAll("article.wish-row")).map((row) => {
-      const titleEl = row.querySelector("span[style*='font-weight: 600']");
-      return titleEl?.textContent?.trim() ?? "";
-    });
-  }
-
-  private findRowByTitle(
-    container: HTMLElement,
-    listSelector: string,
-    title: string,
-  ): HTMLElement {
-    const list = container.querySelector(listSelector);
-    if (!list) {
-      throw new Error(`List "${listSelector}" not found`);
-    }
-    const row = Array.from(list.querySelectorAll("article.wish-row")).find(
-      (el) => {
-        const titleEl = el.querySelector("span[style*='font-weight: 600']");
-        return titleEl?.textContent?.trim() === title;
-      },
-    );
-    if (!row) {
-      throw new Error(`Row "${title}" not found in "${listSelector}"`);
-    }
-    return row as HTMLElement;
   }
 
   private readClaimTargetsFromSection(

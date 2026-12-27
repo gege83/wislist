@@ -43,14 +43,15 @@ The app is intended to use the local emulators during development. It does not h
 
 ## Available commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Type-check and build the production frontend into `dist/` |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run the full Vitest suite |
-| `npm run test:rules` | Run Firestore rules tests |
+| Command                 | Purpose                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`           | Start the Vite development server                                                     |
+| `npm run build`         | Type-check and build the production frontend into `dist/`                             |
+| `npm run preview`       | Preview the production build locally                                                  |
+| `npm run lint`          | Run ESLint                                                                            |
+| `npm test`              | Run the full Vitest suite                                                             |
+| `npm run test:rules`    | Run Firestore rules tests                                                             |
+| `npm run test:coverage` | Run unit and rules tests with V8 coverage; write HTML and JSON reports to `coverage/` |
 
 Firebase-backed tests may require the local emulators. Inspect the test setup and `firebase.json` if a test reports emulator connection errors.
 

@@ -5,5 +5,11 @@ export default defineConfig({
   plugins: [react()],
   test: {
     exclude: ["tests/acceptance/**", "**/node_modules/**"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/vite-env.d.ts"],
+      reporter: ["text", "html", "json-summary"],
+    },
   },
 });

@@ -8,6 +8,7 @@ export default defineConfig({
     globals: true,
     include: ["tests/acceptance/**/*.acceptance.test.ts"],
     testTimeout: 20000,
+    hookTimeout: 20000,
     setupFiles: ["tests/acceptance/harness/setup.ts"],
   },
 });

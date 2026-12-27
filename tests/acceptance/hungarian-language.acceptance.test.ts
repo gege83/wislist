@@ -61,4 +61,17 @@ describe("Hungarian language support", () => {
     await language.startsWith({ deviceLanguage: "en-GB" });
     await language.expectsLocalizedFormatting();
   });
+
+  it("provides Hungarian messages for the complete interface catalog, including errors and accessibility labels", async () => {
+    await language.startsWith({ deviceLanguage: "hu-HU" });
+    await language.expectsCompleteHungarianCatalog();
+    await language.expectsLanguageControlInHungarian();
+  });
+
+  it("keeps a Family Member's entered name unchanged when changing languages", async () => {
+    await language.startsWith({ deviceLanguage: "en-GB" });
+    await language.entersDisplayName("Éva Kovács");
+    await language.chooses("hu");
+    await language.expectsDisplayNameUnchanged("Éva Kovács");
+  });
 });

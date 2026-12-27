@@ -15,6 +15,7 @@ import {
 import { LanguageProvider } from "../../../src/context/LanguageProvider";
 import { AuthScreen } from "../../../src/components/AuthScreen";
 import i18n, {
+  getMissingHungarianTranslationKeys,
   LANGUAGE_STORAGE_KEY,
   resolveInitialLanguage,
 } from "../../../src/i18n";
@@ -111,6 +112,15 @@ export class LanguagePreferenceReactDriver implements LanguagePreferenceDriver {
     this.currentLanguage = language;
   }
 
+  async enterDisplayName(name: string): Promise<void> {
+    fireEvent.click(
+      await screen.findByRole("button", { name: /create account/i }),
+    );
+    fireEvent.change(await screen.findByLabelText(/display name/i), {
+      target: { value: name },
+    });
+  }
+
   async observe(): Promise<LanguagePreferenceObservation> {
     const date = new Date("2026-11-14T12:00:00.000Z");
     return {
@@ -123,6 +133,15 @@ export class LanguagePreferenceReactDriver implements LanguagePreferenceDriver {
       englishDate: formatDate(date, "en"),
       hungarianCount: formatNumber(12345, "hu"),
       englishCount: formatNumber(12345, "en"),
+      selectedDate: formatDate(date, this.currentLanguage),
+      selectedCount: formatNumber(12345, this.currentLanguage),
+      missingHungarianTranslationKeys: getMissingHungarianTranslationKeys(),
+      displayName:
+        this.rendered?.container.querySelector<HTMLInputElement>("#displayName")
+          ?.value ?? null,
+      languageControlLabel:
+        this.rendered?.container.querySelector(".language-switcher span")
+          ?.textContent ?? "",
     };
   }
 

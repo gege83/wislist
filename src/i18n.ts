@@ -470,6 +470,25 @@ const hu = {
     sent: "Elküldve",
     backToFamily: "Vissza a családhoz",
     close: "Bezárás",
+    deleteFamily: "Család törlése",
+    onlyAdminDelete: "A családot csak adminisztrátor törölheti.",
+    onlyAdminsRemove: "Más családtagokat csak adminisztrátor távolíthat el.",
+    memberNotFound: "Ez a családtag nem található.",
+    lastAdminRemove: "Az utolsó adminisztrátor nem távolítható el.",
+    onlyAdminsRoles: "A szerepköröket csak adminisztrátor módosíthatja.",
+    familyNotFound: "Ez a család nem található.",
+    adultAdminOnly: "Csak felnőtt családtag lehet adminisztrátor.",
+    lastAdminDemote:
+      "Az utolsó adminisztrátor nem fokozható le. A családban legalább egy adminisztrátornak kell lennie.",
+    migrateAdminCount:
+      "Az adminisztrátori tagság módosítása előtt migrálni kell a család adminisztrátorainak számát.",
+    childMustHaveAdminGuardian:
+      "Az új felügyelt gyermekprofil létrehozásakor a létrehozó adminisztrátornak kell lennie a gondviselőnek.",
+    childNotFound: "Ez a felügyelt gyermekprofil nem található.",
+    onlyAdminOrGuardian:
+      "A gyermek gondviselőit csak adminisztrátor vagy meglévő gondviselő kezelheti.",
+    addGuardianOneAtTime:
+      "Egyszerre csak egy családtaghoz adhatsz gondviselői jogosultságot.",
   },
   invitations: {
     refreshFailed: "Nem sikerült frissíteni a meghívókat.",
@@ -591,6 +610,21 @@ const hu = {
 
 export type AppLanguage = "en" | "hu";
 export const LANGUAGE_STORAGE_KEY = "wishlist-language";
+
+function translationKeys(value: unknown, prefix = ""): string[] {
+  if (typeof value === "string") return [prefix];
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, child]) =>
+    translationKeys(child, prefix ? `${prefix}.${key}` : key),
+  );
+}
+
+/** Returns English catalog keys that have no Hungarian message. */
+export function getMissingHungarianTranslationKeys(): string[] {
+  const englishKeys = translationKeys(en);
+  const hungarianKeys = new Set(translationKeys(hu));
+  return englishKeys.filter((key) => !hungarianKeys.has(key));
+}
 
 export function normalizeLanguage(language?: string | null): AppLanguage {
   return language?.toLowerCase().startsWith("hu") ? "hu" : "en";

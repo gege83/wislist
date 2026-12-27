@@ -10,6 +10,11 @@ export interface LanguagePreferenceObservation {
   englishDate: string;
   hungarianCount: string;
   englishCount: string;
+  selectedDate: string;
+  selectedCount: string;
+  missingHungarianTranslationKeys: string[];
+  displayName: string | null;
+  languageControlLabel: string;
 }
 export interface LanguagePreferenceDriver {
   start(options: {
@@ -19,6 +24,7 @@ export interface LanguagePreferenceDriver {
     signedInProfilePreference?: SupportedLanguage;
   }): Promise<void>;
   choose(language: SupportedLanguage): Promise<void>;
+  enterDisplayName(name: string): Promise<void>;
   observe(): Promise<LanguagePreferenceObservation>;
   cleanup(): void;
 }

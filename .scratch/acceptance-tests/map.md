@@ -29,7 +29,7 @@ An operational Dave Farley 4-layer acceptance testing framework located in `test
 - [Adult Wish Lifecycle](issues/11-adult-wish-lifecycle-acceptance.md): Covers creating, editing, and deleting adult Family Members' Wishes and observing relevant live changes.
 - [Wish Visibility Across Families](issues/12-family-wish-visibility-acceptance.md): Covers single-family Wish visibility isolation, realtime Wish updates, and the offline indicator (reconciled with single-family Wish model).
 - [Claims and My Claims](issues/13-claims-and-my-claims-acceptance.md): Covers claim tracking, unclaiming, deleted Wishes, realtime Claim updates, and visible conflict feedback.
-- [Complete Hungarian Interface Coverage](issues/14-hungarian-interface-coverage.md): Covers full string inventory, language preference lifecycle, and locale formatting.
+- [Complete Hungarian Interface Coverage](issues/14-hungarian-interface-coverage.md): Hungarian catalog completeness is checked against every English interface key; rendered preference acceptance coverage verifies the switcher label, locale formatting, and preservation of entered names.
 
 ## Not yet specified
 

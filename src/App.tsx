@@ -612,6 +612,7 @@ export function App() {
         {allUserFamilies.length > 1 && (
           <div style={{ display: "grid", gap: "6px" }}>
             <label
+              htmlFor="family-switcher-select"
               style={{
                 fontSize: "0.75rem",
                 textTransform: "uppercase",
@@ -622,6 +623,7 @@ export function App() {
               {t("app.switchFamily")}
             </label>
             <select
+              id="family-switcher-select"
               value={family?.id ?? ""}
               onChange={(e) => selectAnotherFamily(e.target.value)}
               style={{
